@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1318">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Rad Live</title>
+<style>
+:root{--bg:#0f1318;--s:#171d24;--s2:#1f2630;--line:#2a333e;--t:#eef1f5;--m:#8f9cab;--ok:#33b37a;--warn:#e2bd2d;--bad:#e5484d;--pw:#f0883a;--hr:#e5484d;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--t);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+.wrap{max-width:720px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 14px) 14px calc(env(safe-area-inset-bottom) + 28px);display:flex;flex-direction:column;gap:12px}
+h1{font-size:22px;margin:0}
+.muted{color:var(--m);font-size:14px}
+.status{display:flex;gap:6px;flex-wrap:wrap}
+.pill{padding:4px 10px;border-radius:99px;background:var(--s2);font-size:13px;font-weight:600}
+.pill.ok{color:var(--ok)}.pill.bad{color:var(--bad)}.pill.warn{color:var(--warn)}
+.hint{background:var(--s);border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:12px;padding:10px 12px;font-size:15px}
+.hint:empty{display:none}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+button{font:inherit;font-weight:700;color:var(--t);background:var(--s2);border:1px solid var(--line);border-radius:14px;min-height:60px;padding:8px 12px;cursor:pointer;text-align:left}
+button:disabled{opacity:.4}
+button.on{border-color:var(--ok)}
+button .st{display:block;font-weight:500;font-size:13px;color:var(--m);margin-top:2px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{background:var(--s);border:1px solid var(--line);border-radius:16px;padding:12px 14px}
+.tile.main{grid-column:1/-1;border-top:6px solid var(--pw)}
+.tile.hr{border-top:6px solid var(--hr)}
+.tile .l{font-size:13px;color:var(--m);font-weight:600}
+.tile .v{font-size:clamp(48px,14vw,72px);font-weight:800;font-variant-numeric:tabular-nums;line-height:1}
+.tile.main .v{font-size:clamp(84px,30vw,150px)}
+.tile .u{font-size:18px;color:var(--m);font-weight:600;margin-left:6px}
+.tile .sub{font-size:14px;color:var(--m);margin-top:4px;font-variant-numeric:tabular-nums}
+details{background:var(--s);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+summary{cursor:pointer;font-weight:600;color:var(--m)}
+pre{margin:8px 0 0;max-height:260px;overflow:auto;font-size:12px;white-space:pre-wrap;color:var(--m)}
+ol{margin:6px 0 0;padding-left:20px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div>
+    <h1>Rad Live · Assioma + Polar</h1>
+    <div class="muted">Vorher Zwift, Radcomputer und andere Apps trennen, die die Pedale belegen könnten.</div>
+  </div>
+
+  <div class="status" id="env"></div>
+  <div class="hint" id="hint"></div>
+
+  <div class="btns">
+    <button id="bPm">Assioma verbinden<span class="st" id="sPm">nicht verbunden</span></button>
+    <button id="bHr">Polar verbinden<span class="st" id="sHr">nicht verbunden</span></button>
+  </div>
+
+  <div class="tiles">
+    <div class="tile main"><div class="l">Leistung (3 s)</div><div><span class="v" id="vPw">–</span><span class="u">W</span></div><div class="sub" id="vPwNow">jetzt –</div></div>
+    <div class="tile"><div class="l">Trittfrequenz</div><div><span class="v" id="vCad">–</span><span class="u">U/min</span></div></div>
+    <div class="tile hr"><div class="l">Puls</div><div><span class="v" id="vHr">–</span><span class="u">bpm</span></div></div>
+  </div>
+
+  <details>
+    <summary>So klappt die Verbindung</summary>
+    <ol>
+      <li><b>Assioma:</b> ein paar Kurbelumdrehungen machen, dann „Assioma verbinden“ tippen und die Pedale in der Liste wählen.</li>
+      <li><b>Polar Vantage V3:</b> Im Rad-Sportprofil „Herzfrequenz an andere Geräte senden“ einschalten und auf der Uhr ein Training starten. Dann „Polar verbinden“ tippen.</li>
+      <li>Erscheint kein Auswahlfenster: In den iPhone-Einstellungen → Bluefy → Bluetooth erlauben.</li>
+      <li>Bildschirm nicht sperren lassen, sonst bricht die Verbindung ab.</li>
+    </ol>
+  </details>
+
+  <details>
+    <summary>Protokoll (bei Problemen Screenshot schicken)</summary>
+    <pre id="log"></pre>
+  </details>
+</div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const set = (id, v) => { $(id).textContent = v; };
+function log(msg){ const t = new Date().toLocaleTimeString('de-DE'); $('log').textContent = `[${t}] ${msg}\n` + $('log').textContent.slice(0, 8000); }
+const hex = dv => Array.from(new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength)).map(b => b.toString(16).padStart(2, '0')).join(' ');
+
+/* ---------- Umgebung prüfen ---------- */
+const bt = navigator.bluetooth;
+const hasBt = !!(bt && bt.requestDevice);
+const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+let inFrame = false; try{ inFrame = window.self !== window.top; }catch(e){ inFrame = true; }
+function pill(txt, cls){ const s = document.createElement('span'); s.className = 'pill ' + cls; s.textContent = txt; $('env').appendChild(s); }
+pill(hasBt ? 'Bluetooth im Browser: ja' : 'Bluetooth im Browser: nein', hasBt ? 'ok' : 'bad');
+if(inFrame) pill('läuft in einem Rahmen', 'warn');
+if(!hasBt){
+  $('hint').innerHTML = isIOS ? 'Dieser Browser kann kein Bluetooth. Öffne diese Adresse in <b>Bluefy</b>.' : 'Dieser Browser kann kein Bluetooth. Nimm Chrome oder Edge (Android, Windows, Mac) oder Bluefy (iPhone, iPad).';
+  $('bPm').disabled = $('bHr').disabled = true;
+} else if(bt.getAvailability){
+  bt.getAvailability().then(ok => { if(!ok) $('hint').textContent = 'Bluetooth ist aus oder für diesen Browser nicht erlaubt. Prüfe Kontrollzentrum und iPhone-Einstellungen → Bluefy → Bluetooth.'; }).catch(() => {});
+}
+log(`Start. Bluetooth: ${hasBt}, Rahmen: ${inFrame}, ${navigator.userAgent}`);
+
+/* ---------- Bildschirm wach halten ---------- */
+let wake = null;
+async function keepAwake(){
+  try{ if('wakeLock' in navigator && !wake){ wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); log('Bildschirm bleibt an'); } }
+  catch(e){ log('Bildschirm wach halten nicht möglich: ' + e.message); }
+}
+document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible' && (pm.dev || hr.dev)) keepAwake(); });
+
+/* ---------- Gemeinsame Verbindungslogik mit automatischem Wiederverbinden ---------- */
+function makeSensor(o){
+  const s = {dev:null, tries:0, manual:false};
+  async function start(){
+    const ch = await (await (await s.dev.gatt.connect()).getPrimaryService(o.service)).getCharacteristic(o.char);
+    ch.addEventListener('characteristicvaluechanged', e => {
+      const dv = e.target.value;
+      if(o.raw++ < 3) log(o.name + ' roh: ' + hex(dv));
+      try{ o.onData(dv); }catch(err){ log(o.name + ' Lesefehler: ' + err.message + ' | ' + hex(dv)); }
+    });
+    await ch.startNotifications();
+    s.tries = 0;
+    set(o.st, 'verbunden ✓ ' + (s.dev.name || '')); $(o.btn).classList.add('on');
+    log(o.name + ': Daten laufen');
+  }
+  async function reconnect(){
+    $(o.btn).classList.remove('on');
+    if(s.manual) return;
+    while(s.tries < 5){
+      s.tries++; set(o.st, `getrennt, neuer Versuch ${s.tries}/5 …`); log(o.name + ': getrennt, verbinde neu (' + s.tries + ')');
+      await new Promise(r => setTimeout(r, 1500 * s.tries));
+      try{ await start(); return; }catch(e){ log(o.name + ': ' + e.message); }
+    }
+    set(o.st, 'getrennt – neu antippen');
+  }
+  $(o.btn).onclick = async () => {
+    if(s.dev && s.dev.gatt.connected){ s.manual = true; s.dev.gatt.disconnect(); set(o.st, 'getrennt'); return; }
+    s.manual = false; s.tries = 0;
+    try{
+      if(!s.dev){
+        set(o.st, 'suche …'); log(o.name + ': Suche gestartet');
+        const dog = setTimeout(() => { if($(o.st).textContent.startsWith('suche')) { set(o.st, 'kein Auswahlfenster'); log(o.name + ': kein Auswahlfenster nach 15 s – Bluetooth-Erlaubnis für Bluefy prüfen.'); } }, 15000);
+        s.dev = await bt.requestDevice({filters:[{services:[o.service]}], optionalServices:[o.service, 0x180f]});
+        clearTimeout(dog);
+        log(o.name + ' gewählt: ' + (s.dev.name || '(ohne Name)'));
+        s.dev.addEventListener('gattserverdisconnected', reconnect);
+      }
+      set(o.st, 'verbinde …');
+      await start();
+      keepAwake();
+    }catch(err){
+      const why = err.name === 'NotFoundError' ? 'keins gewählt' : err.name === 'SecurityError' ? 'nicht erlaubt' : 'Fehler';
+      set(o.st, why); log(o.name + '-Fehler: ' + err.name + ' – ' + err.message);
+      if(err.name !== 'NotFoundError') s.dev = null;
+    }
+  };
+  return s;
+}
+
+/* ---------- Assioma: Cycling Power Measurement (0x1818 / 0x2A63) ---------- */
+let lastCrank = null, lastCrankChange = 0, buf = [], lastPm = 0;
+function onPower(dv){
+  let o = 0; const f = dv.getUint16(o, true); o += 2;
+  const p = dv.getInt16(o, true); o += 2;
+  const now = Date.now(); lastPm = now;
+  if(f & 0x0001) o += 1;          // Balance
+  if(f & 0x0004) o += 2;          // Drehmoment
+  if(f & 0x0010) o += 6;          // Radumdrehungen
+  if(f & 0x0020){                 // Kurbelumdrehungen
+    const revs = dv.getUint16(o, true), t = dv.getUint16(o + 2, true);
+    if(lastCrank){
+      const dr = (revs - lastCrank.revs + 65536) % 65536, dt = ((t - lastCrank.t + 65536) % 65536) / 1024;
+      if(dr > 0 && dt > 0){ const c = dr / dt * 60; if(c < 250){ set('vCad', Math.round(c)); lastCrankChange = now; } }
+    }
+    lastCrank = {revs, t};
+  }
+  buf.push({t:now, p}); while(buf.length && now - buf[0].t > 3000) buf.shift();
+  set('vPw', Math.round(buf.reduce((a, x) => a + x.p, 0) / buf.length));
+  set('vPwNow', 'jetzt ' + p + ' W');
+}
+const pm = makeSensor({name:'Assioma', service:0x1818, char:0x2a63, btn:'bPm', st:'sPm', raw:0, onData:onPower});
+
+/* ---------- Polar: Heart Rate Measurement (0x180D / 0x2A37) ---------- */
+let lastHr = 0;
+function onHr(dv){
+  const f = dv.getUint8(0), v = (f & 1) ? dv.getUint16(1, true) : dv.getUint8(1);
+  if(v > 0){ set('vHr', v); lastHr = Date.now(); }
+}
+const hr = makeSensor({name:'Polar', service:0x180d, char:0x2a37, btn:'bHr', st:'sHr', raw:0, onData:onHr});
+
+/* Im Stillstand senden die Pedale oft nichts mehr: Anzeige auf 0 setzen */
+setInterval(() => {
+  const now = Date.now();
+  if(lastPm && now - lastPm > 3000){ set('vPw', 0); set('vPwNow', 'jetzt 0 W'); buf = []; }
+  if(lastCrankChange && now - lastCrankChange > 3000) set('vCad', 0);
+  if(lastHr && now - lastHr > 5000) set('vHr', '–');
+}, 1000);
+}
+</script>
+</body>
+</html>
