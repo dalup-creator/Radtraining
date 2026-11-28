@@ -41,7 +41,7 @@ ol{margin:6px 0 0;padding-left:20px}
 <body>
 <div class="wrap">
   <div>
-    <h1>Rad Live · Assioma + Polar</h1>
+    <h1>Rad Live · Leistung + Puls</h1>
     <div class="muted">Vorher Zwift, Radcomputer und andere Apps trennen, die die Pedale belegen könnten.</div>
   </div>
 
@@ -50,7 +50,7 @@ ol{margin:6px 0 0;padding-left:20px}
 
   <div class="btns">
     <button id="bPm">Assioma verbinden<span class="st" id="sPm">nicht verbunden</span></button>
-    <button id="bHr">Polar verbinden<span class="st" id="sHr">nicht verbunden</span></button>
+    <button id="bHr">Puls verbinden<span class="st" id="sHr">nicht verbunden</span></button>
   </div>
 
   <div class="tiles">
@@ -63,7 +63,8 @@ ol{margin:6px 0 0;padding-left:20px}
     <summary>So klappt die Verbindung</summary>
     <ol>
       <li><b>Assioma:</b> ein paar Kurbelumdrehungen machen, dann „Assioma verbinden“ tippen und die Pedale in der Liste wählen.</li>
-      <li><b>Polar Vantage V3:</b> Im Rad-Sportprofil „Herzfrequenz an andere Geräte senden“ einschalten und auf der Uhr ein Training starten. Dann „Polar verbinden“ tippen.</li>
+      <li><b>Puls:</b> Pulsgurt anlegen oder auf der Polar-Uhr die Pulsübertragung einschalten und ein Training starten. Dann „Puls verbinden“ tippen und das Gerät wählen.</li>
+      <li><b>Gerät wechseln:</b> Auf einen verbundenen Knopf tippen trennt das Gerät. Beim nächsten Tippen kommt wieder die Auswahl.</li>
       <li>Erscheint kein Auswahlfenster: In den iPhone-Einstellungen → Bluefy → Bluetooth erlauben.</li>
       <li>Bildschirm nicht sperren lassen, sonst bricht die Verbindung ab.</li>
     </ol>
@@ -122,7 +123,7 @@ function makeSensor(o){
     });
     await ch.startNotifications();
     s.tries = 0;
-    set(o.st, 'verbunden ✓ ' + (s.dev.name || '')); $(o.btn).classList.add('on');
+    set(o.st, '✓ ' + (s.dev.name || 'verbunden') + ' · antippen zum Trennen'); $(o.btn).classList.add('on');
     log(o.name + ': Daten laufen');
   }
   async function reconnect(){
@@ -136,7 +137,8 @@ function makeSensor(o){
     set(o.st, 'getrennt – neu antippen');
   }
   $(o.btn).onclick = async () => {
-    if(s.dev && s.dev.gatt.connected){ s.manual = true; s.dev.gatt.disconnect(); set(o.st, 'getrennt'); return; }
+    if(s.dev){ s.manual = true; s.dev.removeEventListener('gattserverdisconnected', reconnect); try{ if(s.dev.gatt.connected) s.dev.gatt.disconnect(); }catch(e){}
+      log(o.name + ': ' + (s.dev.name || 'Gerät') + ' getrennt'); s.dev = null; $(o.btn).classList.remove('on'); set(o.st, 'getrennt – antippen, um ein Gerät zu wählen'); return; }
     s.manual = false; s.tries = 0;
     try{
       if(!s.dev){
