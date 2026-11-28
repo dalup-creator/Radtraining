@@ -4,4 +4,4 @@ Trainings-App für Eschborn–Frankfurt 2027 mit Live-Daten per Bluetooth (Assio
 
 - App: https://dalup-creator.github.io/Radtraining/ (auf iPhone/iPad in Bluefy öffnen)
 - Bluetooth-Test: https://dalup-creator.github.io/Radtraining/test.html
-- Strava-Auswertung und Anpassungen laufen weiter in der Claude-Version; ihr Stand wird per „Für Bluetooth-App kopieren“ übernommen.
+- Strava direkt angebunden (eigene Strava-API-Anwendung, Schlüssel bleiben im Browser): Abgleich, Intervall-Auswertung, Anpassung des Plans.

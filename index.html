@@ -207,6 +207,14 @@ td.w{font-family:var(--fontD);font-size:18px;font-weight:700;white-space:nowrap;
 .tgrid{display:flex;flex-direction:column;gap:16px}
 .ghead + .group{margin-top:0}
 
+.field{width:100%;height:46px;border-radius:10px;border:0;background:var(--bg);padding:0 12px;font-size:16px}
+.evhead{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0}
+.why{margin:4px 0 8px;padding-left:18px;font-size:15px}
+.rpe{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0 12px}
+.rpe button{border-radius:99px;padding:6px 12px;background:var(--g2);font-size:14px;font-weight:600}
+.rpe button[aria-pressed="true"]{background:var(--accent);color:#fff}
+#hints:empty{display:none}
+details summary{cursor:pointer}
 /* Dialog */
 #dlg{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:30;display:flex;align-items:flex-end;justify-content:center;padding:16px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 #dlg[hidden]{display:none}
@@ -329,6 +337,7 @@ td.w{font-family:var(--fontD);font-size:18px;font-weight:700;white-space:nowrap;
     <div class="foot"><span id="impLine"></span><button class="linkbtn" id="logBtn">Protokoll</button></div>
   </section>
   <div class="banner" id="banner" hidden></div>
+  <div id="hints" class="col"></div>
 
   <nav class="tabs" role="tablist" aria-label="Bereiche">
     <button role="tab" data-tab="training" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="16.5" r="3.5"/><circle cx="18.5" cy="16.5" r="3.5"/><path d="M5.5 16.5L9 9h6l3.5 7.5M9 9L8 6.5H6M15 9l1.6-3H19M12 16.5L9 9"/></svg>Training</button>
@@ -389,6 +398,7 @@ td.w{font-family:var(--fontD);font-size:18px;font-weight:700;white-space:nowrap;
 <script src="js/plan.js"></script>
 <script src="js/views.js"></script>
 <script src="js/ble.js"></script>
+<script src="js/strava.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

@@ -1,5 +1,10 @@
 /* ================= Plan: Eschborn–Frankfurt 2027 =================
    Inhalt unverändert aus dem Radklassiker Trainer (claude.ai) übernommen. */
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+};
 const DAY = 86400000;
 const START = new Date(2026, 10, 9);   // Montag der Woche 1
 const RACE = new Date(2027, 4, 1);     // Samstag
@@ -337,16 +342,26 @@ function decide(ev, rpe, priorEf){
   const fadeAcross = same ? det[det.length - 1].w / det[0].w : null;
   const inFade = det.some(u => u.fade && u.fade < .93);
   const overN = det.filter(u => !u.sprint && u.w > 1.05 * u.hi * ftp).length, over = det.length >= 2 && overN >= Math.ceil(det.length / 2);
-  if(!det.length) return {delta:0, verdict:'Nicht erkannt', cls:'na', ef:null, hits, planned};
+  const why = [];
+  if(!det.length) return {delta:0, verdict:'Nicht erkannt', cls:'na', why:['In der Fahrt waren keine Intervalle zu finden, die zum Plan passen. War das die geplante Einheit?'], ef:null, hits, planned};
   const struggle = missed >= 2 || hits / planned < .75;
   const shaky = missed === 1 || (fadeAcross !== null && fadeAcross < .95) || inFade || (drift !== null && drift > .07);
+  why.push(`${hits} von ${planned} ${planned === 1 ? 'Abschnitt' : 'Abschnitten'} im Zielbereich${missed ? '' : ' – alles geschafft'}.`);
+  if(fadeAcross !== null && fadeAcross < .95) why.push(`Die Watt sind vom ersten zum letzten Intervall um ${Math.round((1 - fadeAcross) * 100)} % gefallen.`);
+  if(inFade) why.push('In mindestens einem Intervall sind die Watt in der zweiten Hälfte deutlich eingebrochen.');
+  if(drift !== null) why.push(drift > .07 ? `Der Puls ist bei gleicher Leistung vom ersten zum letzten Intervall um ${Math.round(drift * 100)} % gestiegen.` : `Der Puls blieb über die Intervalle stabil (Anstieg ${Math.max(0, Math.round(drift * 100))} %).`);
+  if(hrLow) why.push(`Dein Puls lag ${-hrDiff} Schläge unter dem, was du bei dieser Leistung sonst hattest.`);
+  if(hrHigh) why.push(`Dein Puls lag ${hrDiff} Schläge über deinem üblichen Wert bei dieser Leistung (Hitze, Schlaf, beginnender Infekt?).`);
+  if(over) why.push('Du bist meist über dem Zielbereich gefahren.');
+  if(ev.extra) why.push(`Du bist freiwillig ${ev.extra === 1 ? 'ein Intervall' : ev.extra + ' Intervalle'} mehr gefahren als geplant.`);
+  if(rpe) why.push(`Dein Gefühl: ${rpe} von 10.`);
   const fatigue = (hrLow && (rpe >= 8 || struggle || shaky)) || (rpe >= 9 && struggle) || (hrHigh && struggle);
   let delta, verdict, cls;
   if(fatigue){ delta = -1; verdict = 'Ermüdung?'; cls = 'bad'; }
   else if(struggle){ delta = -1; verdict = 'Zurücknehmen'; cls = 'bad'; }
   else if(shaky || rpe >= 9){ delta = 0; verdict = 'Halten'; cls = 'mid'; }
   else { delta = 1; verdict = 'Steigern'; cls = 'good'; }
-  return {delta, verdict, cls, ef, hrDiff, efBase, drift, hits, planned, fatigue, struggle, over};
+  return {delta, verdict, cls, why, ef, hrDiff, efBase, drift, hits, planned, fatigue, struggle, over};
 }
 
 /* ================= Ziel und Wirkung je Einheit ================= */

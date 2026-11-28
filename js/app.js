@@ -1,9 +1,4 @@
 /* ================= Speicher und Stand ================= */
-const $ = id => document.getElementById(id);
-const store = {
-  get(k, d){ try{ const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } },
-  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
-};
 const DEFAULT_FTP = 228;
 function fillST(s){
   s = Object.assign({v:1, ftp:null, ftpLog:[], done:{}, soft:{}, force:{}, waive:{}, ev:{}, rpe:{}, nov:{}, man:{}, dismiss:[]}, s || {});
@@ -27,7 +22,7 @@ let ST = fillST(store.get('st1', null));
 let IMP = Object.assign({matched:[], zones:null, weight:null, at:0}, store.get('imp1', {}));
 const ftpNow = () => ST.ftp && ST.ftp.v ? ST.ftp.v : DEFAULT_FTP;
 const flagVal = (map, k) => (ST[map][k] && ST[map][k].v) || null;
-function setFlag(map, k, v){ ST[map][String(k)] = {v, t:Date.now()}; persist(); }
+function setFlag(map, k, v){ ST[map][String(k)] = {v, t:Date.now()}; if(map === 'done' && SV.acts.length) indexActs(); persist(); }
 function persist(){ evVer++; store.set('st1', ST); }
 
 const state = {tab:'training', week:1, key:'di', ftp:ftpNow(), weight:IMP.weight || store.get('weight', 95), kraft:'A', banner:''};
@@ -35,7 +30,7 @@ const W = p => Math.round(p * state.ftp);
 const range = s => s.hi >= 2 ? `über ${W(s.lo)}` : `${W(s.lo)}–${W(s.hi)}`;
 const isSoft = w => !!flagVal('soft', String(w));
 const isDoneManual = (w, k) => !!flagVal('done', `${w}-${k}`);
-const isStrava = (w, k) => IMP.matched.includes(`${w}-${k}`);
+const isStrava = (w, k) => !!SV.match[`${w}-${k}`] || (!svTok() && IMP.matched.includes(`${w}-${k}`));
 const isDone = (w, k) => isDoneManual(w, k) || isStrava(w, k);
 function fmt(sec){ sec = Math.max(0, Math.round(sec)); const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
   return h ? `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}` : `${m}:${String(s).padStart(2,'0')}`; }
@@ -44,9 +39,8 @@ function fmtStep(sec){ return sec < 60 ? `${sec} s` : (sec % 60 ? fmt(sec) : `${
 const de1 = x => x.toFixed(1).replace('.', ',');
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const HR_FALLBACK = [{min:0,max:117},{min:118,max:146},{min:147,max:160},{min:161,max:175},{min:176}];
-const hrZones = () => (Array.isArray(IMP.zones) && IMP.zones.length >= 5) ? IMP.zones : HR_FALLBACK;
+const hrZones = () => (Array.isArray(SV.zones) && SV.zones.length >= 5) ? SV.zones : (Array.isArray(IMP.zones) && IMP.zones.length >= 5) ? IMP.zones : HR_FALLBACK;
 const hrTxt = i => { const z = hrZones()[i]; return z.max && z.max > 0 ? `${z.min}–${z.max}` : `über ${z.min}`; };
-const SV = {status:'off'};
 
 /* ================= Stand aus der Claude-Version übernehmen ================= */
 function decodeCode(txt){
@@ -80,7 +74,7 @@ function openImport(){
   $('dlg').hidden = false;
   $('impNo').onclick = () => { $('dlg').hidden = true; };
   $('impGo').onclick = () => {
-    try{ applyImport(decodeCode($('impTxt').value)); $('dlg').hidden = true; state.banner = 'Trainingsstand übernommen.'; goToday(); render(); }
+    try{ applyImport(decodeCode($('impTxt').value)); $('dlg').hidden = true; state.banner = 'Trainingsstand übernommen.'; if(SV.acts.length) indexActs(); goToday(); render(); }
     catch(e){ $('impMsg').textContent = 'Das ließ sich nicht lesen: ' + e.message; }
   };
 }
@@ -138,10 +132,9 @@ function renderHeader(){
   $('wkg').textContent = de1(state.ftp / state.weight);
   $('prevW').disabled = w <= 1; $('nextW').disabled = w >= WEEKS;
   const b = $('banner'); b.hidden = !state.banner; b.textContent = state.banner;
-  const age = IMP.at ? Math.floor((Date.now() - IMP.at) / DAY) : null;
-  $('impLine').innerHTML = IMP.at ? `Stand aus Claude vom ${new Date(IMP.at).toLocaleDateString('de-DE', {day:'numeric', month:'numeric'})}${age >= 3 ? ` · <b>${age} Tage alt</b>` : ''} · <button class="linkbtn" id="impBtn">Aktualisieren</button>`
-    : `<b>Noch kein Stand aus Claude.</b> <button class="linkbtn" id="impBtn">Stand holen</button>`;
-  $('impBtn').onclick = openImport;
+  $('impLine').innerHTML = svLine();
+  $('hints').innerHTML = svHints().map(h => `<div class="banner"><span style="flex:1">${h.txt}</span><button class="linkbtn" data-hint="${h.id}:yes">${h.yes}</button>${h.no ? `<button class="linkbtn" style="color:var(--l2)" data-hint="${h.id}:no">${h.no}</button>` : ''}</div>`).join('');
+  bindSv();
   document.querySelectorAll('nav.tabs button').forEach(t => t.setAttribute('aria-selected', t.dataset.tab === state.tab));
   renderSensors();
 }
@@ -266,7 +259,7 @@ function renderTraining(){
       <div><div class="ghead"><h3>Ablauf</h3><span class="muted num">${displayRows(s.steps).length} Abschnitte</span></div><div class="group">${rows}</div></div>
     </div>
   </div>
-  ${outdoor}${goalCard(s)}${lvlCard(s, w)}${longCard(s, w)}`;
+  ${stravaCard(w, s)}${outdoor}${goalCard(s)}${lvlCard(s, w)}${longCard(s, w)}`;
   $('view').innerHTML = html; bindTraining();
 }
 function bindTraining(){
@@ -523,4 +516,7 @@ $('ftpIn').onchange = e => setFtp(e.target.value);
 $('logBtn').onclick = () => { $('dlg').innerHTML = `<div class="dlg-box"><h3>Bluetooth-Protokoll</h3><pre>${esc(BLOG.join('\n') || 'Noch keine Einträge.')}</pre><div class="dlg-btns"><button class="bigbtn" id="logClose">Schließen</button></div></div>`; $('dlg').hidden = false; $('logClose').onclick = () => { $('dlg').hidden = true; }; };
 
 importFromHash();
+if(SV.acts.length) indexActs();
 goToday(); render();
+svHandleRedirect().then(() => { goToday(); render(); stravaLoad(); });
+document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible' && svTok() && Date.now() - SV.storedAt > 10 * 60000 && !$('timer').classList.contains('open')) stravaLoad(); });
