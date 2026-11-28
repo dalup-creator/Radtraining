@@ -54,9 +54,9 @@ ol{margin:6px 0 0;padding-left:20px}
   </div>
 
   <div class="tiles">
-    <div class="tile main"><div class="l">Leistung (3 s)</div><div><span class="v" id="vPw">–</span><span class="u">W</span></div><div class="sub" id="vPwNow">jetzt –</div></div>
-    <div class="tile"><div class="l">Trittfrequenz</div><div><span class="v" id="vCad">–</span><span class="u">U/min</span></div></div>
-    <div class="tile hr"><div class="l">Puls</div><div><span class="v" id="vHr">–</span><span class="u">bpm</span></div></div>
+    <div class="tile main"><div class="l">Leistung (3 s)</div><div><span class="v" id="vPw">--</span><span class="u">W</span></div><div class="sub" id="vPwNow">jetzt –</div></div>
+    <div class="tile"><div class="l">Trittfrequenz</div><div><span class="v" id="vCad">--</span><span class="u">U/min</span></div></div>
+    <div class="tile hr"><div class="l">Puls</div><div><span class="v" id="vHr">--</span><span class="u">bpm</span></div></div>
   </div>
 
   <details>
@@ -69,7 +69,7 @@ ol{margin:6px 0 0;padding-left:20px}
     </ol>
   </details>
 
-  <details>
+  <details open>
     <summary>Protokoll (bei Problemen Screenshot schicken)</summary>
     <pre id="log"></pre>
   </details>
@@ -84,6 +84,7 @@ const hex = dv => Array.from(new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLen
 
 /* ---------- Umgebung prüfen ---------- */
 const bt = navigator.bluetooth;
+const uuid = n => '0000' + n.toString(16).padStart(4, '0') + '-0000-1000-8000-00805f9b34fb';
 const hasBt = !!(bt && bt.requestDevice);
 const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 let inFrame = false; try{ inFrame = window.self !== window.top; }catch(e){ inFrame = true; }
@@ -110,7 +111,10 @@ document.addEventListener('visibilitychange', () => { if(document.visibilityStat
 function makeSensor(o){
   const s = {dev:null, tries:0, manual:false};
   async function start(){
-    const ch = await (await (await s.dev.gatt.connect()).getPrimaryService(o.service)).getCharacteristic(o.char);
+    set(o.st, 'verbinde …'); log(o.name + ': verbinde');
+    const srv = await s.dev.gatt.connect(); log(o.name + ': verbunden, suche Dienst');
+    const svc = await srv.getPrimaryService(uuid(o.service)); log(o.name + ': Dienst gefunden');
+    const ch = await svc.getCharacteristic(uuid(o.char));
     ch.addEventListener('characteristicvaluechanged', e => {
       const dv = e.target.value;
       if(o.raw++ < 3) log(o.name + ' roh: ' + hex(dv));
@@ -138,7 +142,7 @@ function makeSensor(o){
       if(!s.dev){
         set(o.st, 'suche …'); log(o.name + ': Suche gestartet');
         const dog = setTimeout(() => { if($(o.st).textContent.startsWith('suche')) { set(o.st, 'kein Auswahlfenster'); log(o.name + ': kein Auswahlfenster nach 15 s – Bluetooth-Erlaubnis für Bluefy prüfen.'); } }, 15000);
-        s.dev = await bt.requestDevice({filters:[{services:[o.service]}], optionalServices:[o.service, 0x180f]});
+        s.dev = await bt.requestDevice({filters:[{services:[uuid(o.service)]}], optionalServices:[uuid(o.service)]});
         clearTimeout(dog);
         log(o.name + ' gewählt: ' + (s.dev.name || '(ohne Name)'));
         s.dev.addEventListener('gattserverdisconnected', reconnect);
@@ -147,9 +151,9 @@ function makeSensor(o){
       await start();
       keepAwake();
     }catch(err){
-      const why = err.name === 'NotFoundError' ? 'keins gewählt' : err.name === 'SecurityError' ? 'nicht erlaubt' : 'Fehler';
-      set(o.st, why); log(o.name + '-Fehler: ' + err.name + ' – ' + err.message);
-      if(err.name !== 'NotFoundError') s.dev = null;
+      const why = err.name === 'NotFoundError' ? 'keins gewählt / nicht gefunden' : err.name === 'SecurityError' ? 'nicht erlaubt' : 'Fehler: ' + (err.message || err.name || err);
+      set(o.st, why); log(o.name + '-Fehler: ' + err.name + ' – ' + err.message + ' – ' + String(err));
+      s.dev = null;
     }
   };
   return s;
@@ -191,7 +195,7 @@ setInterval(() => {
   const now = Date.now();
   if(lastPm && now - lastPm > 3000){ set('vPw', 0); set('vPwNow', 'jetzt 0 W'); buf = []; }
   if(lastCrankChange && now - lastCrankChange > 3000) set('vCad', 0);
-  if(lastHr && now - lastHr > 5000) set('vHr', '–');
+  if(lastHr && now - lastHr > 5000) set('vHr', '--');
 }, 1000);
 }
 </script>
