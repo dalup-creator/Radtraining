@@ -100,33 +100,47 @@ function goToday(){
   state.key = next;
   if(dow === 6 && isDone(w, 'lang') && sessions(w).some(x => x.bonus)) state.key = 'extra';
 }
+const ICO = {
+  pm:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M13.5 2L4 13.5h6.5L9.5 22 20 9.5h-6.5z"/></svg>',
+  hr:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7.5-4.6-9.6-9.3C.9 8.3 3 4.5 6.7 4.5c2.1 0 3.6 1.2 4.3 2.5h2c.7-1.3 2.2-2.5 4.3-2.5 3.7 0 5.8 3.8 4.3 7.2C19.5 16.4 12 21 12 21z"/></svg>'
+};
 function sensorChip(s){
-  const v = s.key === 'pm' ? (LIVE.pw3 != null && s.status === 'on' ? `${LIVE.pw3}<small>W</small>` : '') : (LIVE.hr != null && s.status === 'on' ? `${LIVE.hr}<small>bpm</small>` : '');
-  return `<button class="sens ${s.status}" data-sens="${s.key}"><i></i><span class="sl">${s.label}</span><span class="sv num">${v}</span><span class="st">${esc(s.status === 'on' ? s.text + ' · antippen trennt' : s.text)}</span></button>`;
+  const on = s.status === 'on';
+  const v = s.key === 'pm' ? (on && LIVE.pw3 != null ? `${LIVE.pw3}<small>W</small>` : '') : (on && LIVE.hr != null ? `${LIVE.hr}<small>bpm</small>` : '');
+  const sub = on ? s.text : s.status === 'off' ? (s.key === 'pm' ? 'Assioma' : 'Gurt oder Polar-Uhr') : s.text;
+  const right = on ? `<span class="rv num">${v || '<small>–</small>'}</span>` : s.status === 'busy' ? '' : `<span class="act">Verbinden</span>`;
+  const bg = s.key === 'pm' ? 'background:var(--accent)' : 'background:var(--bad)';
+  return `<button class="row sens ${s.status}" data-sens="${s.key}"><span class="ico" style="${bg}">${ICO[s.key]}</span><span class="rt"><b>${s.label}</b><span><i class="dotst"></i>${esc(sub)}</span></span>${right}</button>`;
+}
+function timerSens(){
+  if(!HAS_BT) return '';
+  return ['pm', 'hr'].map(k => { const s = SENS[k], on = s.status === 'on';
+    const v = on ? (k === 'pm' ? (LIVE.pw3 != null ? LIVE.pw3 + ' W' : '–') : (LIVE.hr ? LIVE.hr + ' bpm' : '–')) : '';
+    return `<button class="tpill ${k} ${s.status}" data-sens="${k}">${ICO[k]}${on ? `<span class="num">${v}</span>` : s.status === 'busy' ? '<span>verbinde …</span>' : `<span class="act">${s.label} verbinden</span>`}</button>`; }).join('');
 }
 function renderSensors(){
-  const html = HAS_BT ? sensorChip(SENS.pm) + sensorChip(SENS.hr) : '<div class="sens-off">Bluetooth geht in diesem Browser nicht. Auf iPhone und iPad die Seite in <b>Bluefy</b> öffnen.</div>';
-  document.querySelectorAll('.sensbar').forEach(el => { el.innerHTML = html; });
+  const html = HAS_BT ? sensorChip(SENS.pm) + sensorChip(SENS.hr) : '<div class="sens-off"><b>Bluetooth ist in diesem Browser nicht verfügbar.</b> Auf iPhone und iPad die Seite in Bluefy öffnen.</div>';
+  document.querySelectorAll('.sensbar').forEach(el => { el.innerHTML = el.id === 'sensTimer' ? timerSens() : html; });
   document.querySelectorAll('[data-sens]').forEach(b => b.onclick = () => SENS[b.dataset.sens].toggle());
 }
 function renderHeader(){
   const w = state.week, ph = phaseOf(w);
-  $('hWeek').textContent = `Woche ${w} von ${WEEKS}`;
-  const badges = [];
-  if(RECOVERY.has(w)) badges.push('<span class="pill">Entlastungswoche</span>');
-  if(TESTS.has(w)) badges.push(testWaiver(w) ? '<span class="pill">Test entfällt</span>' : '<span class="pill">FTP-Test</span>');
-  if(HOLIDAY[w]) badges.push(`<span class="pill">${HOLIDAY[w]}</span>`);
-  if(isSoft(w)) badges.push('<span class="pill warn">Wiedereinstieg</span>');
-  $('hMeta').innerHTML = `<span class="pill"><i style="background:${ph.color}"></i>Phase ${ph.n} · ${ph.name}</span>${badges.join('')}<span class="num muted">${fmtD(weekStart(w))}–${fmtD(addDays(weekStart(w), 6))}</span>`;
+  $('hWeek').textContent = `Woche ${w}`;
+  const tags = [];
+  if(RECOVERY.has(w)) tags.push('<span class="tag">Entlastung</span>');
+  if(TESTS.has(w)) tags.push(testWaiver(w) ? '<span class="tag">Test entfällt</span>' : '<span class="tag">FTP-Test</span>');
+  if(HOLIDAY[w]) tags.push(`<span class="tag">${HOLIDAY[w]}</span>`);
+  if(isSoft(w)) tags.push('<span class="tag warn">Wiedereinstieg</span>');
+  $('hMeta').innerHTML = `<span><i class="dot" style="background:${ph.color}"></i>${ph.name} · von ${WEEKS} · <span class="num">${fmtD(weekStart(w))}–${fmtD(addDays(weekStart(w), 6))}</span></span>${tags.join('')}`;
   const days = Math.ceil((RACE - today()) / DAY);
-  $('countdown').innerHTML = days > 0 ? `<b class="num">${days}</b>Tage bis zum Rennen` : days === 0 ? '<b>Heute</b>Renntag' : '<b>Geschafft</b>Rennen vorbei';
+  $('countdown').innerHTML = days > 0 ? `${days}<small>Tage</small>` : days === 0 ? 'Heute' : 'Vorbei';
   $('ftpIn').value = state.ftp;
-  $('wkg').textContent = `${de1(state.ftp / state.weight)} W/kg`;
+  $('wkg').textContent = de1(state.ftp / state.weight);
   $('prevW').disabled = w <= 1; $('nextW').disabled = w >= WEEKS;
   const b = $('banner'); b.hidden = !state.banner; b.textContent = state.banner;
   const age = IMP.at ? Math.floor((Date.now() - IMP.at) / DAY) : null;
-  $('impLine').innerHTML = IMP.at ? `Stand aus Claude: ${new Date(IMP.at).toLocaleDateString('de-DE', {day:'numeric', month:'numeric'})}${age >= 3 ? ` · <b>${age} Tage alt</b>` : ''} · <button class="linkbtn" id="impBtn">aktualisieren</button>`
-    : `<b>Noch kein Stand aus der Claude-Version.</b> Anpassungen und Strava-Haken fehlen. <button class="linkbtn" id="impBtn">Stand holen</button>`;
+  $('impLine').innerHTML = IMP.at ? `Stand aus Claude vom ${new Date(IMP.at).toLocaleDateString('de-DE', {day:'numeric', month:'numeric'})}${age >= 3 ? ` · <b>${age} Tage alt</b>` : ''} · <button class="linkbtn" id="impBtn">Aktualisieren</button>`
+    : `<b>Noch kein Stand aus Claude.</b> <button class="linkbtn" id="impBtn">Stand holen</button>`;
   $('impBtn').onclick = openImport;
   document.querySelectorAll('nav.tabs button').forEach(t => t.setAttribute('aria-selected', t.dataset.tab === state.tab));
   renderSensors();
@@ -204,44 +218,54 @@ function lvlCard(s, w){
 function renderTraining(){
   const w = state.week, list = sessions(w), s = currentSession();
   state.key = s.key;
-  const dayName = {di:'Dienstag', do:'Donnerstag', lang:w === 25 ? 'Freitag' : 'Fr oder So', rennen:'Samstag', extra:'Sa · freiwillig'};
+  const dayShort = {di:'Di', do:'Do', lang:w === 25 ? 'Fr' : 'Fr/So', rennen:'Sa', extra:'Sa'};
+  const dayName = {di:'Dienstag', do:'Donnerstag', lang:w === 25 ? 'Freitag' : 'Freitag oder Sonntag', rennen:'Samstag', extra:'Samstag · freiwillig'};
   const chips = list.map(x => `<button class="chip${x.bonus ? ' opt' : ''}" data-key="${x.key}" aria-pressed="${x.key === s.key}">
-      <small>${dayName[x.key]} · ${fmtD(sessDate(w, x.key))}</small>${x.title} ${isDone(w, x.key) ? `<span class="done">✓${isStrava(w, x.key) ? ' Strava' : ''}</span>` : ''}</button>`).join('');
-  let html = `<div class="sess-head"><div><h2 class="h1">${s.title}</h2><div class="sub">${s.summary}</div>${adaptLine(s, w)}</div></div><div class="chips">${chips}</div>`;
-  if(s.bonus) html += `<div class="hint warnline"><b>Freiwillig – nur wenn du dich frisch fühlst.</b> Am besten am Samstag nach der langen Ausfahrt, nie am Tag vor Dienstag oder Donnerstag. Kein Krafttraining danach.</div>`;
-  if(s.race){ html += `<div class="card"><h3>Renntag</h3><p style="margin:0 0 10px">Feldberg ${W(.85)}–${W(.90)} W, Mammolshain ${W(.90)}–${W(1.0)} W. Ab Minute 20 essen, 60–90 g Kohlenhydrate pro Stunde.</p><button class="bigbtn" id="toRace">Pacing und Checkliste</button></div>`;
+      <small>${dayShort[x.key]} ${fmtD(sessDate(w, x.key))}${isDone(w, x.key) ? ' · ✓' : ''}</small>${x.title.replace('Bonus · ', 'Bonus ')}</button>`).join('');
+  const doneTxt = isDone(w, s.key) ? ` · <span class="done">${isStrava(w, s.key) ? '✓ in Strava' : '✓ erledigt'}</span>` : '';
+  const head = `<div class="eyebrow">${dayName[s.key]} · ${fmtDL(sessDate(w, s.key))}${doneTxt}</div><div><h2>${s.title}</h2><div class="sub">${s.summary}</div></div>${adaptLine(s, w)}`;
+  let html = `<div class="chips">${chips}</div>`;
+  if(s.bonus) html += `<div class="hint warnline"><b>Freiwillig.</b> Nur wenn du dich frisch fühlst: am besten am Samstag nach der langen Ausfahrt, nie am Tag vor Dienstag oder Donnerstag. Kein Krafttraining danach.</div>`;
+  if(s.race){ html += `<div class="hero">${head}<p style="margin:0">Feldberg ${W(.85)}–${W(.90)} W, Mammolshain ${W(.90)}–${W(1.0)} W. Ab Minute 20 essen, 60–90 g Kohlenhydrate pro Stunde.</p><button class="bigbtn" id="toRace">Pacing und Checkliste</button></div>`;
     $('view').innerHTML = html; bindTraining(); return; }
-  if(s.camp){ html += `<div class="card"><h3>Woche 9 ist Trainingslager</h3><p style="margin:0 0 12px">Vom 3. bis 8. Januar auf Fuerteventura. Den FTP-Test holst du am Dienstag, 12. Januar nach.</p><button class="bigbtn" id="toCamp">Trainingslager öffnen</button></div>`;
+  if(s.camp){ html += `<div class="hero">${head}<p style="margin:0" class="muted">Vom 3. bis 8. Januar auf Fuerteventura. Den FTP-Test holst du am Dienstag, 12. Januar nach.</p><button class="bigbtn" id="toCamp">Trainingslager öffnen</button></div>`;
     $('view').innerHTML = html; bindTraining(); return; }
-  if(s.rest){ html += `<div class="card"><h3>Heute kein Training</h3><p class="muted" style="margin:0">${s.summary}</p></div>`; $('view').innerHTML = html; bindTraining(); return; }
+  if(s.rest){ html += `<div class="hero">${head}</div>`; $('view').innerHTML = html; bindTraining(); return; }
   const zt = {}; s.steps.forEach(x => { const z = stepZone(x); zt[z.k] = (zt[z.k] || 0) + x.d; });
   const dist = ZONES.filter(z => zt[z.k]).map(z => `<span style="flex:${zt[z.k]};background:${zc(z)}"></span>`).join('');
   const legend = ZONES.filter(z => zt[z.k]).map(z => `<span><i style="background:${zc(z)}"></i>${z.name} ${fmtLen(zt[z.k])}</span>`).join('');
   const work = s.steps.filter(x => x.lo >= .76).reduce((a, x) => a + x.d, 0);
+  const tss = Math.round(s.steps.reduce((a, x) => { const p = (x.lo + Math.min(x.hi, 1.6)) / 2; return a + x.d * p * p; }, 0) / 36);
   const rows = displayRows(s.steps).map(r => {
     if(r.grp){ const hard = r.parts.reduce((m, p) => p.hi > m.hi ? p : m, r.parts[0]), easy = r.parts.reduce((m, p) => p.lo < m.lo ? p : m, r.parts[0]);
-      return `<tr><td class="zbar"><span style="background:${zc(stepZone(hard))}"></span></td><td><div class="lab">${r.label}</div><div class="note">hart ${range(hard)} W · ruhig ${range(easy)} W</div></td><td class="t num">${fmtStep(r.d)}</td><td class="w num">${range(hard)}</td></tr>`; }
-    return `<tr><td class="zbar"><span style="background:${zc(stepZone(r))}"></span></td><td><div class="lab">${r.label}</div><div class="note">${r.note}</div></td><td class="t num">${fmtStep(r.d)}</td><td class="w num">${range(r)}</td></tr>`;
+      return `<div class="row steprow"><span class="zb" style="background:${zc(stepZone(hard))}"></span><span class="rt"><b>${r.label}</b><span>hart ${range(hard)} W · ruhig ${range(easy)} W</span></span><span class="rd num">${fmtStep(r.d)}</span></div>`; }
+    return `<div class="row steprow"><span class="zb" style="background:${zc(stepZone(r))}"></span><span class="rt"><b>${r.label}</b><span>${r.note}</span></span><span class="rv num">${range(r)}<small>W</small></span><span class="rd num">${fmtStep(r.d)}</span></div>`;
   }).join('');
   const sets = setsFor(w);
-  const kraft = s.strength && sets ? `<div class="hint">Danach: <b>${STRENGTH[s.strength].title}</b>, ${sets} Sätze, 15–20 Min. <button class="linkbtn" id="toKraft">Übungen ansehen</button></div>` : '';
-  const outdoor = s.outdoor ? `<div class="card"><h3>Draußen: ${s.outdoor}</h3>
-      <div class="kv num"><span><b>${W(.56)}–${W(.75)} W</b>Grundlage</span><span><b>${hrTxt(1)}</b>Puls</span>${s.climb ? `<span><b>${W(.85)}–${W(.90)} W</b>Feldberg</span>` : `<span><b>max. ${W(.88)} W</b>am Berg</span>`}<span><b>60–90 g</b>KH/h</span></div>
-      <p class="muted small" style="margin:0">Bei Mistwetter die Indoor-Version mit dem Timer fahren.</p></div>` : '';
   const softOn = isSoft(w);
+  const kraft = s.strength && sets ? `<button class="row plain" id="toKraft"><span class="rt"><b>Danach: ${STRENGTH[s.strength].title.replace(' · ', ', ')}</b><span>${sets} Sätze, 15–20 Min.</span></span><span class="chev">›</span></button>` : '';
+  const outdoor = s.outdoor ? `<div class="card"><h3>Draußen: ${s.outdoor}</h3>
+      <div class="kv num"><span><b>${W(.56)}–${W(.75)} W</b>Grundlage</span><span><b>${hrTxt(1)}</b>Puls</span>${s.climb ? `<span><b>${W(.85)}–${W(.90)} W</b>Feldberg</span>` : `<span><b>max. ${W(.88)} W</b>am Berg</span>`}<span><b>60–90 g</b>KH pro Stunde</span></div>
+      <p class="muted small" style="margin:0">Bei Mistwetter die Indoor-Version mit dem Timer fahren.</p></div>` : '';
   const waivedHint = s.waived ? `<div class="hint">Kein Test nötig: „${esc(s.waived.name)}“ am ${fmtD(isoToDate(s.waived.date))} mit 20 Min. Ø ${s.waived.p20} W zeigt deine FTP schon. <button class="linkbtn" id="forceTest">Trotzdem testen</button></div>` : '';
+  const playIco = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>';
   html += `<div class="tgrid">
-    <div class="card startcard">
-      <div class="stats"><div class="stat"><small>Dauer</small><b class="num">${fmtLen(total(s.steps))}</b></div><div class="stat"><small>Ab Tempo</small><b class="num">${fmtLen(work)}</b></div></div>
+    <div class="hero">${head}
+      <div class="chart">${chartSVG(s.steps)}</div>
       <div class="dist">${dist}</div><div class="legend">${legend}</div>
-      <button class="bigbtn" id="startBtn">${s.key === 'lang' ? 'Indoor-Version starten' : 'Training starten'}</button>
-      <button class="ghostbtn ${isDone(w, s.key) ? 'on' : ''}" id="doneBtn" ${isStrava(w, s.key) ? 'disabled' : ''}>${isStrava(w, s.key) ? '✓ In Strava gefunden' : isDoneManual(w, s.key) ? '✓ Erledigt' : 'Als erledigt markieren'}</button>
-      <button class="ghostbtn ${softOn ? 'soft' : ''}" id="softBtn">${softOn ? 'Wiedereinstieg ist an (ausschalten)' : 'Krank gewesen? Woche sanft fahren'}</button>
-      ${waivedHint}${kraft}
+      <div class="hstats"><div><small>Dauer</small><b class="num">${fmtLen(total(s.steps))}</b></div><div><small>Ab Tempo</small><b class="num">${fmtLen(work)}</b></div><div><small>Belastung</small><b class="num">${tss}</b></div></div>
+      <button class="bigbtn" id="startBtn">${playIco}${s.key === 'lang' ? 'Indoor-Version starten' : 'Training starten'}</button>
+      ${waivedHint}
     </div>
-    <div class="card chart">${chartSVG(s.steps)}</div>
+    <div class="col">
+      <div class="group">
+        <button class="row plain" id="doneBtn" ${isStrava(w, s.key) ? 'disabled' : ''}><span class="rt"><b>${isStrava(w, s.key) ? 'In Strava gefunden' : 'Als erledigt markieren'}</b></span><span class="${isDone(w, s.key) ? 'done' : 'chev'}">${isDone(w, s.key) ? '✓' : '○'}</span></button>
+        <button class="row plain" id="softBtn"><span class="rt"><b style="${softOn ? 'color:var(--th)' : ''}">${softOn ? 'Wiedereinstieg ist an' : 'Krank gewesen? Woche sanft fahren'}</b></span><span class="chev">${softOn ? 'aus' : '›'}</span></button>
+        ${kraft}
+      </div>
+      <div><div class="ghead"><h3>Ablauf</h3><span class="muted num">${displayRows(s.steps).length} Abschnitte</span></div><div class="group">${rows}</div></div>
+    </div>
   </div>
-  <div class="card"><h3>Ablauf</h3><table class="steps"><thead><tr><th></th><th>Abschnitt</th><th>Dauer</th><th>Ziel W</th></tr></thead><tbody>${rows}</tbody></table></div>
   ${outdoor}${goalCard(s)}${lvlCard(s, w)}${longCard(s, w)}`;
   $('view').innerHTML = html; bindTraining();
 }
@@ -329,7 +353,7 @@ function updateTimer(){
   const ls = liveStatus(st);
   $('tLiveBox').className = 't-live ' + ls.cls;
   $('tLive').innerHTML = SENS.pm.status === 'on' && LIVE.pw3 != null ? `${LIVE.pw3}<small>W</small>` : '<span class="na">--</span>';
-  $('tLiveTxt').textContent = SENS.pm.status === 'on' ? (ls.txt || 'warte auf Daten …') : 'Leistung nicht verbunden';
+  $('tLiveTxt').textContent = SENS.pm.status === 'on' ? (ls.txt || 'warte auf Daten …') : 'Leistung oben verbinden';
   $('tAvgStep').textContent = T.stepIdx === i && T.stepN ? Math.round(T.stepSum / T.stepN) : '--';
   $('tCad').textContent = SENS.pm.status === 'on' && LIVE.cad != null ? LIVE.cad : '--';
   $('tHr').textContent = SENS.hr.status === 'on' && LIVE.hr ? LIVE.hr : '--';
@@ -339,7 +363,7 @@ function updateTimer(){
   $('tStep').textContent = `${i + 1}/${T.steps.length}`;
   $('tElapsed').textContent = `${fmt(e)} / ${fmt(T.total)}`;
   const nx = T.steps[i + 1];
-  $('tNext').innerHTML = nx ? `<span class="muted">Danach</span> <b>${nx.label}</b> · ${fmtStep(nx.d)} · <b class="num">${range(nx)} W</b>` : '<span class="muted">Danach</span> <b>Fertig</b>';
+  $('tNext').innerHTML = nx ? `<span class="muted">Danach</span> &nbsp;<b>${nx.label}</b> · <span class="num">${fmtStep(nx.d)} · ${range(nx)} W</span>` : '<span class="muted">Danach</span> &nbsp;<b>Fertig</b>';
   const cur = $('cursor'); if(cur){ const x = e / T.total * 1000; cur.setAttribute('x1', x); cur.setAttribute('x2', x); }
   $('tPlay').textContent = T.running ? 'Pause' : (e > 0 && e < T.total ? 'Weiter' : 'Start');
   if(T.running){
