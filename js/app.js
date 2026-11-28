@@ -1,0 +1,502 @@
+/* ================= Speicher und Stand ================= */
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+};
+const DEFAULT_FTP = 228;
+function fillST(s){
+  s = Object.assign({v:1, ftp:null, ftpLog:[], done:{}, soft:{}, force:{}, waive:{}, ev:{}, rpe:{}, nov:{}, man:{}, dismiss:[]}, s || {});
+  ['done', 'soft', 'force', 'waive', 'ev', 'rpe', 'nov', 'man'].forEach(k => { s[k] = Object.assign({}, s[k] || {}); });
+  s.ftpLog = Array.isArray(s.ftpLog) ? s.ftpLog.slice() : []; s.dismiss = Array.isArray(s.dismiss) ? s.dismiss.slice() : [];
+  if(!s.ftpLog.length) s.ftpLog = [{date:'2026-11-10', ftp:228, src:'FTP-Test: 20 Min. Ø 240 W'}];
+  delete s.savedAt;
+  return s;
+}
+function mergeMap(a, b){ const o = Object.assign({}, a || {}); for(const k in (b || {})){ const x = b[k]; if(x && (!o[k] || (x.t || 0) > (o[k].t || 0))) o[k] = x; } return o; }
+function mergeST(a, b){
+  const logs = {}; [...(a.ftpLog || []), ...(b.ftpLog || [])].forEach(e => { if(e && e.date) logs[`${e.date}|${e.ftp}`] = e; });
+  const pick = (x, y) => !x ? (y || null) : !y ? x : ((y.t || 0) > (x.t || 0) ? y : x);
+  return fillST({v:1, ftp:pick(a.ftp, b.ftp),
+    ftpLog:Object.values(logs).sort((x, y) => x.date < y.date ? -1 : x.date > y.date ? 1 : 0),
+    done:mergeMap(a.done, b.done), soft:mergeMap(a.soft, b.soft), force:mergeMap(a.force, b.force), waive:mergeMap(a.waive, b.waive),
+    ev:mergeMap(a.ev, b.ev), rpe:mergeMap(a.rpe, b.rpe), nov:mergeMap(a.nov, b.nov), man:mergeMap(a.man, b.man),
+    dismiss:[...new Set([...(a.dismiss || []), ...(b.dismiss || [])])]});
+}
+let ST = fillST(store.get('st1', null));
+let IMP = Object.assign({matched:[], zones:null, weight:null, at:0}, store.get('imp1', {}));
+const ftpNow = () => ST.ftp && ST.ftp.v ? ST.ftp.v : DEFAULT_FTP;
+const flagVal = (map, k) => (ST[map][k] && ST[map][k].v) || null;
+function setFlag(map, k, v){ ST[map][String(k)] = {v, t:Date.now()}; persist(); }
+function persist(){ evVer++; store.set('st1', ST); }
+
+const state = {tab:'training', week:1, key:'di', ftp:ftpNow(), weight:IMP.weight || store.get('weight', 95), kraft:'A', banner:''};
+const W = p => Math.round(p * state.ftp);
+const range = s => s.hi >= 2 ? `über ${W(s.lo)}` : `${W(s.lo)}–${W(s.hi)}`;
+const isSoft = w => !!flagVal('soft', String(w));
+const isDoneManual = (w, k) => !!flagVal('done', `${w}-${k}`);
+const isStrava = (w, k) => IMP.matched.includes(`${w}-${k}`);
+const isDone = (w, k) => isDoneManual(w, k) || isStrava(w, k);
+function fmt(sec){ sec = Math.max(0, Math.round(sec)); const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
+  return h ? `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}` : `${m}:${String(s).padStart(2,'0')}`; }
+function fmtLen(sec){ const m = Math.round(sec / 60); return m >= 60 ? `${Math.floor(m/60)}:${String(m%60).padStart(2,'0')} h` : `${m} Min.`; }
+function fmtStep(sec){ return sec < 60 ? `${sec} s` : (sec % 60 ? fmt(sec) : `${sec/60} Min.`); }
+const de1 = x => x.toFixed(1).replace('.', ',');
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const HR_FALLBACK = [{min:0,max:117},{min:118,max:146},{min:147,max:160},{min:161,max:175},{min:176}];
+const hrZones = () => (Array.isArray(IMP.zones) && IMP.zones.length >= 5) ? IMP.zones : HR_FALLBACK;
+const hrTxt = i => { const z = hrZones()[i]; return z.max && z.max > 0 ? `${z.min}–${z.max}` : `über ${z.min}`; };
+const SV = {status:'off'};
+
+/* ================= Stand aus der Claude-Version übernehmen ================= */
+function decodeCode(txt){
+  let s = String(txt || '').trim();
+  const m = s.match(/[#&]import=([A-Za-z0-9_\-+/=]+)/); if(m) s = m[1];
+  s = s.replace(/\s+/g, '').replace(/-/g, '+').replace(/_/g, '/'); while(s.length % 4) s += '=';
+  const json = decodeURIComponent(escape(atob(s)));
+  const o = JSON.parse(json);
+  if(!o || !o.st) throw new Error('kein Trainingsstand');
+  return o;
+}
+function applyImport(o){
+  ST = mergeST(ST, fillST(o.st)); persist();
+  IMP = {matched:Array.isArray(o.matched) ? o.matched.map(String) : [], zones:Array.isArray(o.zones) ? o.zones : IMP.zones,
+    weight:o.weight > 30 ? o.weight : IMP.weight, at:o.at || Date.now()};
+  store.set('imp1', IMP);
+  state.ftp = ftpNow(); if(IMP.weight) state.weight = IMP.weight;
+}
+function importFromHash(){
+  if(!/^#import=/.test(location.hash)) return;
+  try{ applyImport(decodeCode(location.hash)); state.banner = 'Trainingsstand aus der Claude-Version übernommen.'; }
+  catch(e){ state.banner = 'Der Stand aus dem Link konnte nicht gelesen werden (' + e.message + ').'; }
+  try{ history.replaceState(null, '', location.pathname); }catch(e){ location.hash = ''; }
+}
+function openImport(){
+  $('dlg').innerHTML = `<div class="dlg-box"><h3>Stand aus der Claude-Version holen</h3>
+    <ol class="check"><li>Im Radklassiker Trainer auf claude.ai „Für Bluetooth-App kopieren“ antippen.</li><li>Hier ins Feld tippen und einfügen.</li></ol>
+    <textarea id="impTxt" rows="4" placeholder="Link oder Code hier einfügen"></textarea>
+    <div id="impMsg" class="muted small"></div>
+    <div class="dlg-btns"><button class="ghostbtn" id="impNo">Abbrechen</button><button class="bigbtn" id="impGo">Übernehmen</button></div></div>`;
+  $('dlg').hidden = false;
+  $('impNo').onclick = () => { $('dlg').hidden = true; };
+  $('impGo').onclick = () => {
+    try{ applyImport(decodeCode($('impTxt').value)); $('dlg').hidden = true; state.banner = 'Trainingsstand übernommen.'; goToday(); render(); }
+    catch(e){ $('impMsg').textContent = 'Das ließ sich nicht lesen: ' + e.message; }
+  };
+}
+
+/* ================= Kopf, Sensoren, Navigation ================= */
+function currentSession(){ const l = sessions(state.week); return l.find(s => s.key === state.key) || l[0]; }
+function goToday(){
+  const now = new Date(), w = weekOfDate(now), dow = now.getDay();
+  if(w < 1){ state.week = 1; state.key = 'di'; return; }
+  if(w > WEEKS){ state.week = WEEKS; state.key = 'rennen'; state.banner = 'Der Radklassiker ist vorbei. Glückwunsch zur langen Runde!'; return; }
+  state.week = w;
+  if(sameDay(now, RACE)){ state.key = 'rennen'; state.banner = 'Heute ist Renntag: Eschborn–Frankfurt. Ruhig anfangen, früh essen und trinken. Viel Erfolg!'; return; }
+  if(w === 25 && dow === 5){ state.key = 'lang'; return; }
+  const map = {2:'di', 4:'do', 5:'lang', 0:'lang'};
+  if(map[dow]){ state.key = map[dow]; return; }
+  const next = {1:'di', 3:'do', 6:'lang'}[dow];
+  state.key = next;
+  if(dow === 6 && isDone(w, 'lang') && sessions(w).some(x => x.bonus)) state.key = 'extra';
+}
+function sensorChip(s){
+  const v = s.key === 'pm' ? (LIVE.pw3 != null && s.status === 'on' ? `${LIVE.pw3}<small>W</small>` : '') : (LIVE.hr != null && s.status === 'on' ? `${LIVE.hr}<small>bpm</small>` : '');
+  return `<button class="sens ${s.status}" data-sens="${s.key}"><i></i><span class="sl">${s.label}</span><span class="sv num">${v}</span><span class="st">${esc(s.status === 'on' ? s.text + ' · antippen trennt' : s.text)}</span></button>`;
+}
+function renderSensors(){
+  const html = HAS_BT ? sensorChip(SENS.pm) + sensorChip(SENS.hr) : '<div class="sens-off">Bluetooth geht in diesem Browser nicht. Auf iPhone und iPad die Seite in <b>Bluefy</b> öffnen.</div>';
+  document.querySelectorAll('.sensbar').forEach(el => { el.innerHTML = html; });
+  document.querySelectorAll('[data-sens]').forEach(b => b.onclick = () => SENS[b.dataset.sens].toggle());
+}
+function renderHeader(){
+  const w = state.week, ph = phaseOf(w);
+  $('hWeek').textContent = `Woche ${w} von ${WEEKS}`;
+  const badges = [];
+  if(RECOVERY.has(w)) badges.push('<span class="pill">Entlastungswoche</span>');
+  if(TESTS.has(w)) badges.push(testWaiver(w) ? '<span class="pill">Test entfällt</span>' : '<span class="pill">FTP-Test</span>');
+  if(HOLIDAY[w]) badges.push(`<span class="pill">${HOLIDAY[w]}</span>`);
+  if(isSoft(w)) badges.push('<span class="pill warn">Wiedereinstieg</span>');
+  $('hMeta').innerHTML = `<span class="pill"><i style="background:${ph.color}"></i>Phase ${ph.n} · ${ph.name}</span>${badges.join('')}<span class="num muted">${fmtD(weekStart(w))}–${fmtD(addDays(weekStart(w), 6))}</span>`;
+  const days = Math.ceil((RACE - today()) / DAY);
+  $('countdown').innerHTML = days > 0 ? `<b class="num">${days}</b>Tage bis zum Rennen` : days === 0 ? '<b>Heute</b>Renntag' : '<b>Geschafft</b>Rennen vorbei';
+  $('ftpIn').value = state.ftp;
+  $('wkg').textContent = `${de1(state.ftp / state.weight)} W/kg`;
+  $('prevW').disabled = w <= 1; $('nextW').disabled = w >= WEEKS;
+  const b = $('banner'); b.hidden = !state.banner; b.textContent = state.banner;
+  const age = IMP.at ? Math.floor((Date.now() - IMP.at) / DAY) : null;
+  $('impLine').innerHTML = IMP.at ? `Stand aus Claude: ${new Date(IMP.at).toLocaleDateString('de-DE', {day:'numeric', month:'numeric'})}${age >= 3 ? ` · <b>${age} Tage alt</b>` : ''} · <button class="linkbtn" id="impBtn">aktualisieren</button>`
+    : `<b>Noch kein Stand aus der Claude-Version.</b> Anpassungen und Strava-Haken fehlen. <button class="linkbtn" id="impBtn">Stand holen</button>`;
+  $('impBtn').onclick = openImport;
+  document.querySelectorAll('nav.tabs button').forEach(t => t.setAttribute('aria-selected', t.dataset.tab === state.tab));
+  renderSensors();
+}
+
+/* ================= Training ================= */
+function chartSVG(steps, cursorSec){
+  const tot = total(steps);
+  if(!tot) return '';
+  const Wd = 1000, H = 200, top = 12, bot = 26;
+  const maxP = Math.max(1.3, ...steps.map(s => Math.min(s.hi, 1.9))) + .05;
+  const y = p => top + (H - top - bot) * (1 - Math.min(p, maxP) / maxP);
+  let x = 0, out = '';
+  [0.5, 1.5].forEach(p => { if(p < maxP) out += `<line class="grid" x1="0" x2="${Wd}" y1="${y(p)}" y2="${y(p)}"/>`; });
+  out += `<line class="ftp" x1="0" x2="${Wd}" y1="${y(1)}" y2="${y(1)}"/><text x="${Wd-4}" y="${y(1)-6}" text-anchor="end">FTP ${state.ftp} W</text>`;
+  steps.forEach(s => {
+    const w = s.d / tot * Wd, hp = Math.min(s.hi, 1.9);
+    out += `<rect x="${x.toFixed(2)}" y="${y(hp).toFixed(2)}" width="${Math.max(w - .6, .6).toFixed(2)}" height="${(H - bot - y(hp)).toFixed(2)}" rx="1.5" style="fill:${zc(stepZone(s))}"/>`;
+    x += w;
+  });
+  const mins = tot / 60, stepM = mins > 100 ? 20 : 10;
+  for(let m = 0; m <= mins + .01; m += stepM){ const tx = m * 60 / tot * Wd; out += `<text x="${Math.min(Math.max(tx, 12), Wd - 14)}" y="${H - 6}" text-anchor="middle">${m}′</text>`; }
+  if(cursorSec != null){
+    out += `<polyline id="trace" class="trace" points=""/>`;
+    out += `<line class="cursor" id="cursor" x1="${cursorSec/tot*Wd}" x2="${cursorSec/tot*Wd}" y1="0" y2="${H-bot}"/>`;
+  }
+  return `<svg viewBox="0 0 ${Wd} ${H}" preserveAspectRatio="none" role="img" aria-label="Intensitätsprofil der Einheit" data-maxp="${maxP}" data-tot="${tot}">${out}</svg>`;
+}
+function displayRows(steps){
+  const rows = []; let lastG = null;
+  steps.forEach(s => {
+    if(s.grp){
+      if(s.grp === lastG){ const r = rows[rows.length - 1]; r.d += s.d; r.parts.push(s); return; }
+      lastG = s.grp; rows.push({grp:true, label:s.grp, d:s.d, parts:[s]}); return;
+    }
+    lastG = null; rows.push(Object.assign({}, s));
+  });
+  return rows;
+}
+function adaptLine(s, w){
+  if(!s.fam || w < ADAPT_FROM) return '';
+  const parts = [];
+  if(s.variant) parts.push(`<span class="pill">Variante ${s.vidx + 1}/${VARIANTS[s.fam].length}: ${s.variant.name}</span>`);
+  if(s.lvl) parts.push(`<span class="pill ${s.lvl > 0 ? 'up' : 'down'}">${s.lvl > 0 ? '+' : '−'}${Math.abs(s.lvl)} angepasst</span>`);
+  return parts.length ? `<div class="adapt">${parts.join('')}</div>` : '';
+}
+function goalCard(s){
+  const g = s.goal; if(!g) return '';
+  return `<div class="card"><h3>Ziel und Wirkung</h3><div class="goal">
+    <div><h4>Ziel der Einheit</h4><p>${g.z}</p></div><div><h4>Was sich anpasst</h4><p>${g.a}</p></div>${g.t ? `<p class="when">${g.t}</p>` : ''}</div></div>`;
+}
+function longCard(s, w){
+  if(s.key !== 'lang' || s.rest || s.camp || s.soft) return '';
+  const blocked = RECOVERY.has(w) || phaseOf(w).n === 5, std = longExtra(w), one = manOf(w, 'lang');
+  if(blocked) return `<div class="card"><h3>Länge indoor</h3><p class="muted" style="margin:0">In ${RECOVERY.has(w) ? 'Entlastungswochen' : 'den letzten zwei Wochen vor dem Rennen'} bleibt die lange Ausfahrt bewusst kurz.</p></div>`;
+  return `<div class="card"><h3>Länge indoor</h3>
+    <div class="manrow"><span>Standard für alle langen Ausfahrten:</span><button data-long="-15">−15</button><b class="num">${std > 0 ? '+' : ''}${std} Min.</b><button data-long="15">+15</button></div>
+    <div class="manrow"><span>Nur diese Woche zusätzlich:</span><button data-longone="-15">−15</button><b class="num">${one > 0 ? '+' : ''}${one} Min.</b><button data-longone="15">+15</button></div>
+    <p class="muted small" style="margin:8px 0 0">Länger locker fahren ist in Ordnung. Bleib dabei in der Grundlage (${W(.56)}–${W(.75)} W) und achte darauf, dass der Dienstag danach nicht leidet.</p></div>`;
+}
+function lvlCard(s, w){
+  if(!s.fam || w < ADAPT_FROM) return '';
+  const src = levelSources(s.fam, w, s.key).slice(-3), what = LVLTXT[s.fam] || 'eine Stufe';
+  let txt = s.lvl ? `${Math.abs(s.lvl) === 1 ? 'Eine Stufe' : 'Zwei Stufen'} ${s.lvl > 0 ? 'mehr' : 'weniger'} als im Grundplan (eine Stufe = ${what}).` : 'Noch keine Anpassung: Die Einheit läuft wie im Grundplan.';
+  if(src.length) txt += ' Grundlage: ' + src.map(x => `${FAMNAME[x.ev.fam]} Woche ${x.w} → ${x.d.verdict.toLowerCase()} (${x.d.delta > 0 ? '+1' : '−1'})`).join(', ') + '.';
+  const vl = s.variant ? VARIANTS[s.fam].map(v => { const st = variantStats(v.id), off = !!flagVal('nov', v.id);
+    return `<li><b>${v.name}</b>${v.id === s.variant.id ? ' · heute' : ''} <span class="muted small">${st.n ? `${st.n}× ausgewertet` : 'noch nicht gefahren'}</span>
+      <button class="linkbtn small" data-nov="${v.id}">${off ? 'wieder einplanen' : 'seltener'}</button></li>`; }).join('') : '';
+  const locked = !!(ST.ev[`${w}-${s.key}`]), man = s.man || 0;
+  return `<div class="card"><h3>Anpassung und Varianten</h3><p style="margin:0 0 10px">${txt}</p>
+    <div class="manrow"><span>Heute selbst anpassen:</span><button data-man="-1" ${locked ? 'disabled' : ''} aria-label="eine Stufe weniger">−</button><b class="num">${man > 0 ? '+' : man < 0 ? '−' : '±'}${Math.abs(man)}</b><button data-man="1" ${locked ? 'disabled' : ''} aria-label="eine Stufe mehr">+</button>
+    <span class="muted small">${locked ? 'Schon ausgewertet.' : `eine Stufe = ${what}`}</span></div>
+    ${vl ? `<ul class="vlist">${vl}</ul>` : ''}</div>`;
+}
+function renderTraining(){
+  const w = state.week, list = sessions(w), s = currentSession();
+  state.key = s.key;
+  const dayName = {di:'Dienstag', do:'Donnerstag', lang:w === 25 ? 'Freitag' : 'Fr oder So', rennen:'Samstag', extra:'Sa · freiwillig'};
+  const chips = list.map(x => `<button class="chip${x.bonus ? ' opt' : ''}" data-key="${x.key}" aria-pressed="${x.key === s.key}">
+      <small>${dayName[x.key]} · ${fmtD(sessDate(w, x.key))}</small>${x.title} ${isDone(w, x.key) ? `<span class="done">✓${isStrava(w, x.key) ? ' Strava' : ''}</span>` : ''}</button>`).join('');
+  let html = `<div class="sess-head"><div><h2 class="h1">${s.title}</h2><div class="sub">${s.summary}</div>${adaptLine(s, w)}</div></div><div class="chips">${chips}</div>`;
+  if(s.bonus) html += `<div class="hint warnline"><b>Freiwillig – nur wenn du dich frisch fühlst.</b> Am besten am Samstag nach der langen Ausfahrt, nie am Tag vor Dienstag oder Donnerstag. Kein Krafttraining danach.</div>`;
+  if(s.race){ html += `<div class="card"><h3>Renntag</h3><p style="margin:0 0 10px">Feldberg ${W(.85)}–${W(.90)} W, Mammolshain ${W(.90)}–${W(1.0)} W. Ab Minute 20 essen, 60–90 g Kohlenhydrate pro Stunde.</p><button class="bigbtn" id="toRace">Pacing und Checkliste</button></div>`;
+    $('view').innerHTML = html; bindTraining(); return; }
+  if(s.camp){ html += `<div class="card"><h3>Woche 9 ist Trainingslager</h3><p style="margin:0 0 12px">Vom 3. bis 8. Januar auf Fuerteventura. Den FTP-Test holst du am Dienstag, 12. Januar nach.</p><button class="bigbtn" id="toCamp">Trainingslager öffnen</button></div>`;
+    $('view').innerHTML = html; bindTraining(); return; }
+  if(s.rest){ html += `<div class="card"><h3>Heute kein Training</h3><p class="muted" style="margin:0">${s.summary}</p></div>`; $('view').innerHTML = html; bindTraining(); return; }
+  const zt = {}; s.steps.forEach(x => { const z = stepZone(x); zt[z.k] = (zt[z.k] || 0) + x.d; });
+  const dist = ZONES.filter(z => zt[z.k]).map(z => `<span style="flex:${zt[z.k]};background:${zc(z)}"></span>`).join('');
+  const legend = ZONES.filter(z => zt[z.k]).map(z => `<span><i style="background:${zc(z)}"></i>${z.name} ${fmtLen(zt[z.k])}</span>`).join('');
+  const work = s.steps.filter(x => x.lo >= .76).reduce((a, x) => a + x.d, 0);
+  const rows = displayRows(s.steps).map(r => {
+    if(r.grp){ const hard = r.parts.reduce((m, p) => p.hi > m.hi ? p : m, r.parts[0]), easy = r.parts.reduce((m, p) => p.lo < m.lo ? p : m, r.parts[0]);
+      return `<tr><td class="zbar"><span style="background:${zc(stepZone(hard))}"></span></td><td><div class="lab">${r.label}</div><div class="note">hart ${range(hard)} W · ruhig ${range(easy)} W</div></td><td class="t num">${fmtStep(r.d)}</td><td class="w num">${range(hard)}</td></tr>`; }
+    return `<tr><td class="zbar"><span style="background:${zc(stepZone(r))}"></span></td><td><div class="lab">${r.label}</div><div class="note">${r.note}</div></td><td class="t num">${fmtStep(r.d)}</td><td class="w num">${range(r)}</td></tr>`;
+  }).join('');
+  const sets = setsFor(w);
+  const kraft = s.strength && sets ? `<div class="hint">Danach: <b>${STRENGTH[s.strength].title}</b>, ${sets} Sätze, 15–20 Min. <button class="linkbtn" id="toKraft">Übungen ansehen</button></div>` : '';
+  const outdoor = s.outdoor ? `<div class="card"><h3>Draußen: ${s.outdoor}</h3>
+      <div class="kv num"><span><b>${W(.56)}–${W(.75)} W</b>Grundlage</span><span><b>${hrTxt(1)}</b>Puls</span>${s.climb ? `<span><b>${W(.85)}–${W(.90)} W</b>Feldberg</span>` : `<span><b>max. ${W(.88)} W</b>am Berg</span>`}<span><b>60–90 g</b>KH/h</span></div>
+      <p class="muted small" style="margin:0">Bei Mistwetter die Indoor-Version mit dem Timer fahren.</p></div>` : '';
+  const softOn = isSoft(w);
+  const waivedHint = s.waived ? `<div class="hint">Kein Test nötig: „${esc(s.waived.name)}“ am ${fmtD(isoToDate(s.waived.date))} mit 20 Min. Ø ${s.waived.p20} W zeigt deine FTP schon. <button class="linkbtn" id="forceTest">Trotzdem testen</button></div>` : '';
+  html += `<div class="tgrid">
+    <div class="card startcard">
+      <div class="stats"><div class="stat"><small>Dauer</small><b class="num">${fmtLen(total(s.steps))}</b></div><div class="stat"><small>Ab Tempo</small><b class="num">${fmtLen(work)}</b></div></div>
+      <div class="dist">${dist}</div><div class="legend">${legend}</div>
+      <button class="bigbtn" id="startBtn">${s.key === 'lang' ? 'Indoor-Version starten' : 'Training starten'}</button>
+      <button class="ghostbtn ${isDone(w, s.key) ? 'on' : ''}" id="doneBtn" ${isStrava(w, s.key) ? 'disabled' : ''}>${isStrava(w, s.key) ? '✓ In Strava gefunden' : isDoneManual(w, s.key) ? '✓ Erledigt' : 'Als erledigt markieren'}</button>
+      <button class="ghostbtn ${softOn ? 'soft' : ''}" id="softBtn">${softOn ? 'Wiedereinstieg ist an (ausschalten)' : 'Krank gewesen? Woche sanft fahren'}</button>
+      ${waivedHint}${kraft}
+    </div>
+    <div class="card chart">${chartSVG(s.steps)}</div>
+  </div>
+  <div class="card"><h3>Ablauf</h3><table class="steps"><thead><tr><th></th><th>Abschnitt</th><th>Dauer</th><th>Ziel W</th></tr></thead><tbody>${rows}</tbody></table></div>
+  ${outdoor}${goalCard(s)}${lvlCard(s, w)}${longCard(s, w)}`;
+  $('view').innerHTML = html; bindTraining();
+}
+function bindTraining(){
+  const on = (id, fn) => { const x = $(id); if(x) x.onclick = fn; };
+  document.querySelectorAll('.chip').forEach(c => c.onclick = () => { state.key = c.dataset.key; state.banner = ''; render(); });
+  on('startBtn', openTimer);
+  on('doneBtn', () => { setFlag('done', `${state.week}-${state.key}`, !isDoneManual(state.week, state.key)); render(); });
+  on('softBtn', () => { setFlag('soft', state.week, !isSoft(state.week)); render(); });
+  on('forceTest', () => { setFlag('force', state.week, true); render(); });
+  on('toKraft', () => { state.kraft = currentSession().strength; state.tab = 'kraft'; render(); });
+  on('toCamp', () => { state.tab = 'camp'; render(); });
+  on('toRace', () => { state.tab = 'rennen'; render(); });
+  document.querySelectorAll('[data-nov]').forEach(b => b.onclick = () => { setFlag('nov', b.dataset.nov, !flagVal('nov', b.dataset.nov)); render(); });
+  document.querySelectorAll('[data-man]').forEach(b => b.onclick = () => { setFlag('man', `${state.week}-${state.key}`, clamp3(manOf(state.week, state.key) + +b.dataset.man)); render(); });
+  document.querySelectorAll('[data-long]').forEach(b => b.onclick = () => { const cw = Math.max(1, weekOfDate(today())), v = Math.max(-30, Math.min(120, longExtra(99) + +b.dataset.long)); setFlag('man', 'long', {min:v, from:cw}); render(); });
+  document.querySelectorAll('[data-longone]').forEach(b => b.onclick = () => { setFlag('man', `${state.week}-lang`, Math.max(-30, Math.min(120, manOf(state.week, 'lang') + +b.dataset.longone))); render(); });
+}
+
+function render(){
+  renderHeader();
+  ({training:renderTraining, kraft:renderKraft, plan:renderPlan, zonen:renderZonen, camp:renderCamp, rennen:renderRennen})[state.tab]();
+}
+function setFtp(v, src){
+  v = Math.round(+v);
+  if(!(v >= 60 && v <= 500)){ $('ftpIn').value = state.ftp; return; }
+  if(v === state.ftp && !src) return;
+  state.ftp = v; ST.ftp = {v, t:Date.now()};
+  if(src){ const d = new Date(), iso = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    ST.ftpLog = ST.ftpLog.filter(e => e.date !== iso); ST.ftpLog.push({date:iso, ftp:v, src}); }
+  persist(); render();
+}
+
+/* ================= Timer mit Live-Werten ================= */
+const T = {steps:[], starts:[], total:0, addMin:0, addInt:0, test:false, acc:0, t0:0, running:false, iv:null, lastSec:-1, lastIdx:-1, ctx:null, done:false,
+  rec:[], recSec:-1, stepIdx:-1, stepSum:0, stepN:0, sumP:0, nP:0, sumH:0, nH:0};
+function openTimer(){
+  const s = currentSession();
+  T.steps = s.steps.map(x => Object.assign({}, x)); T.test = !!s.test; T.addMin = 0; T.addInt = 0; restart();
+  T.acc = 0; T.running = false; T.lastSec = -1; T.lastIdx = -1; T.done = false;
+  T.rec = []; T.recSec = -1; T.stepIdx = -1; T.stepSum = 0; T.stepN = 0; T.sumP = 0; T.nP = 0; T.sumH = 0; T.nH = 0;
+  $('tTitle').textContent = `${s.title} · Woche ${state.week}`;
+  $('tDone').classList.remove('show');
+  $('timer').classList.add('open'); document.body.style.overflow = 'hidden';
+  $('tMsg').textContent = '';
+  syncTimer(); clearInterval(T.iv); T.iv = setInterval(updateTimer, 250);
+  keepAwake();
+}
+function elapsed(){ return Math.min(T.total, (T.acc + (T.running ? Date.now() - T.t0 : 0)) / 1000); }
+function idxAt(e){ let i = 0; while(i < T.starts.length - 1 && e >= T.starts[i + 1]) i++; return i; }
+function setElapsed(sec){ T.acc = Math.max(0, Math.min(T.total, sec)) * 1000; if(T.running) T.t0 = Date.now(); T.lastIdx = idxAt(sec); updateTimer(); }
+function beep(freq, len){ if(!T.ctx) return; try{ const o = T.ctx.createOscillator(), g = T.ctx.createGain(); o.frequency.value = freq; o.connect(g); g.connect(T.ctx.destination);
+  g.gain.setValueAtTime(.25, T.ctx.currentTime); g.gain.exponentialRampToValueAtTime(.001, T.ctx.currentTime + len); o.start(); o.stop(T.ctx.currentTime + len); }catch(e){} }
+function recordSample(e, i){
+  const sec = Math.floor(e);
+  if(!T.running || sec === T.recSec) return;
+  T.recSec = sec;
+  const pmOn = SENS.pm.status === 'on' && LIVE.pw3 != null;
+  if(i !== T.stepIdx){ T.stepIdx = i; T.stepSum = 0; T.stepN = 0; }
+  if(pmOn){ T.rec.push({e:sec, p:LIVE.pw3, i}); T.stepSum += LIVE.pw3; T.stepN++; T.sumP += LIVE.pw3; T.nP++; }
+  if(SENS.hr.status === 'on' && LIVE.hr){ T.sumH += LIVE.hr; T.nH++; }
+  if(sec % 3 === 0) drawTrace();
+}
+function drawTrace(){
+  const svg = $('tChart').querySelector('svg'), pl = $('trace'); if(!svg || !pl) return;
+  const maxP = +svg.dataset.maxp, tot = +svg.dataset.tot, H = 200, top = 12, bot = 26;
+  const pts = T.rec.map(r => `${(r.e / tot * 1000).toFixed(1)},${(top + (H - top - bot) * (1 - Math.min(r.p / state.ftp, maxP) / maxP)).toFixed(1)}`);
+  pl.setAttribute('points', pts.join(' '));
+}
+function liveStatus(st){
+  if(SENS.pm.status !== 'on' || LIVE.pw3 == null) return {cls:'none', txt:''};
+  const lo = st.lo * state.ftp, hi = st.hi >= 2 ? Infinity : st.hi * state.ftp, p = LIVE.pw3;
+  if(p < lo - 3) return {cls:'low', txt:`${Math.round(lo - p)} W mehr`};
+  if(p > hi + 3) return {cls:'high', txt:`${Math.round(p - hi)} W weniger`};
+  return {cls:'ok', txt:'im Ziel'};
+}
+function updateTimer(){
+  const e = elapsed(), i = idxAt(e), st = T.steps[i]; if(!st) return;
+  recordSample(e, i);
+  const remain = T.starts[i] + st.d - e, z = stepZone(st);
+  $('tLabel').textContent = st.label;
+  $('tWatts').innerHTML = `${range(st)}<small>W</small>`;
+  $('tNote').textContent = `${z.name} · ${st.note}`;
+  $('tHero').style.setProperty('--zc', zc(z));
+  const ls = liveStatus(st);
+  $('tLiveBox').className = 't-live ' + ls.cls;
+  $('tLive').innerHTML = SENS.pm.status === 'on' && LIVE.pw3 != null ? `${LIVE.pw3}<small>W</small>` : '<span class="na">--</span>';
+  $('tLiveTxt').textContent = SENS.pm.status === 'on' ? (ls.txt || 'warte auf Daten …') : 'Leistung nicht verbunden';
+  $('tAvgStep').textContent = T.stepIdx === i && T.stepN ? Math.round(T.stepSum / T.stepN) : '--';
+  $('tCad').textContent = SENS.pm.status === 'on' && LIVE.cad != null ? LIVE.cad : '--';
+  $('tHr').textContent = SENS.hr.status === 'on' && LIVE.hr ? LIVE.hr : '--';
+  $('tAvgAll').textContent = T.nP ? Math.round(T.sumP / T.nP) : '--';
+  $('tRemain').textContent = fmt(Math.ceil(remain - 0.001));
+  $('tBar').style.width = `${(1 - remain / st.d) * 100}%`;
+  $('tStep').textContent = `${i + 1}/${T.steps.length}`;
+  $('tElapsed').textContent = `${fmt(e)} / ${fmt(T.total)}`;
+  const nx = T.steps[i + 1];
+  $('tNext').innerHTML = nx ? `<span class="muted">Danach</span> <b>${nx.label}</b> · ${fmtStep(nx.d)} · <b class="num">${range(nx)} W</b>` : '<span class="muted">Danach</span> <b>Fertig</b>';
+  const cur = $('cursor'); if(cur){ const x = e / T.total * 1000; cur.setAttribute('x1', x); cur.setAttribute('x2', x); }
+  $('tPlay').textContent = T.running ? 'Pause' : (e > 0 && e < T.total ? 'Weiter' : 'Start');
+  if(T.running){
+    const rs = Math.ceil(remain);
+    if(rs <= 3 && rs >= 1 && rs !== T.lastSec && st.d > 8) beep(660, .12);
+    T.lastSec = rs;
+    if(T.lastIdx !== -1 && i !== T.lastIdx) beep(990, .35);
+    T.lastIdx = i;
+  }
+  if(e >= T.total && !T.done){ T.done = true; T.running = false; T.acc = T.total * 1000; beep(1200, .6); showDone(); $('tPlay').textContent = 'Start'; }
+}
+function showDone(){
+  let txt = 'Geschafft. Gut gemacht! Auf der Polar speichern, dann geht die Fahrt wie gewohnt zu Strava.';
+  const parts = [];
+  if(T.nP) parts.push(`Ø ${Math.round(T.sumP / T.nP)} W`);
+  if(T.nH) parts.push(`Ø Puls ${Math.round(T.sumH / T.nH)}`);
+  if(parts.length) txt += ` Heute: ${parts.join(' · ')}.`;
+  let extra = '';
+  if(T.test){ const ti = T.steps.findIndex(x => x.label === 'Test 20 Minuten'), r = T.rec.filter(x => x.i === ti);
+    if(r.length > 600){ const avg = r.reduce((a, x) => a + x.p, 0) / r.length, nf = Math.round(avg * .95);
+      extra = `<div class="result num">Test: Ø ${Math.round(avg)} W → FTP ${nf} W</div><button class="textbtn" id="tTakeFtp">FTP auf ${nf} W setzen</button>`;
+      setTimeout(() => { const b = $('tTakeFtp'); if(b) b.onclick = () => { setFtp(nf, `FTP-Test (Live-Watt): 20 Min. Ø ${Math.round(avg)} W`); b.textContent = '✓ übernommen'; b.disabled = true; }; }, 0); } }
+  $('tDoneTxt').innerHTML = esc(txt) + extra;
+  $('tDone').classList.add('show');
+}
+/* Während des Trainings verlängern */
+function restart(){ T.starts = []; let a = 0; T.steps.forEach(x => { T.starts.push(a); a += x.d; }); T.total = a; }
+const NOWORK = /^(Einfahren|Vorbereiten|Ausfahren|Pause|Erholen|Grundlage|Verlängerung|locker|Abfahrt)/;
+const isCD = x => /^Ausfahren/.test(x.label);
+const cdStart = () => { let i = T.steps.length; while(i > 0 && isCD(T.steps[i - 1])) i--; return i; };
+const isBase = x => !x.grp && !isCD(x) && !/^(Einfahren|Vorbereiten|Pause|Erholen)/.test(x.label) && x.d >= 300 && x.hi <= .76;
+const pBase = l => (l || '').replace(/\d+\/\d+/g, '#').replace(/ \d+ ·/g, ' # ·');
+function workUnitsT(){
+  const u = []; let cur = null;
+  T.steps.forEach((x, i) => {
+    if(x.grp){ if(cur && cur.grp === x.grp && cur.b === i - 1){ cur.b = i; return; } cur = {a:i, b:i, grp:x.grp}; u.push(cur); return; }
+    cur = null;
+    if(x.lo >= .76 && !NOWORK.test(x.label) && !isCD(x)) u.push({a:i, b:i, grp:''});
+  });
+  u.forEach(x => x.key = x.grp ? pBase(x.grp) : pBase(T.steps[x.a].label));
+  return u;
+}
+function intPlan(){
+  if(T.test) return null;
+  const all = workUnitsT(); if(!all.length) return null;
+  const cnt = {}; all.forEach(x => cnt[x.key] = (cnt[x.key] || 0) + 1);
+  const rep = all.filter(x => cnt[x.key] > 1), units = rep.length ? rep : all, last = units[units.length - 1];
+  const same = units.filter(x => x.key === last.key);
+  if(last.grp){ const parts = T.steps.slice(last.a, last.b + 1), st = parts.filter(x => /Stufe \d+/.test(x.label));
+    if(st.length >= 2 && st.length === parts.length && st.every((x, i) => !i || x.lo > st[i - 1].lo)) return {mode:'stufe', last, parts:st}; }
+  if(last.grp){ const parts = T.steps.slice(last.a, last.b + 1);
+    if(parts.length >= 4 && parts.length % 2 === 0 && parts.every(x => x.d < 60)) return {mode:'wdh', last, parts}; }
+  const prev = same.length > 1 ? same[same.length - 2] : null;
+  let rest = prev ? T.steps.slice(prev.b + 1, last.a) : [];
+  if(!rest.length || rest.some(x => x.lo >= .76)) rest = [EASY(3)];
+  let step = 0;
+  if(!last.grp && same.length >= 2){ const L = same.map(x => T.steps[x.a]); if(L.every((x, i) => !i || x.lo > L[i - 1].lo)) step = L[L.length - 1].lo - L[L.length - 2].lo; }
+  return {mode:'unit', last, same, rest, step};
+}
+function relbl(l, k, N, nk, nN, copy){
+  const p = l.split(' · '), re = new RegExp(`(^|\\D)${k}/${N}(?!\\d)`);
+  if(re.test(p[0])) p[0] = p[0].replace(re, `$1${nk}/${nN}`);
+  else if(copy && p.length > 1) p[0] = p[0].replace(new RegExp(` ${k}$`), ` ${nk}`);
+  return p.join(' · ');
+}
+function addInterval(){
+  const P = intPlan(); if(!P) return;
+  const e = elapsed(); let at, ins;
+  if(P.mode === 'wdh'){
+    const ps = P.parts, n = ps.length / 2, re = new RegExp(`(\\D)(\\d+)/${n}$`);
+    for(let i = P.last.a; i <= P.last.b; i++){ const x = T.steps[i]; x.label = x.label.replace(re, `$1$2/${n + 1}`); x.grp = x.grp.replace(new RegExp(`: ${n} ×`), `: ${n + 1} ×`); }
+    ins = ps.slice(-2).map(x => Object.assign({}, x, {label:x.label.replace(/(\D)\d+\/\d+$/, `$1${n + 1}/${n + 1}`)}));
+    at = P.last.b + 1;
+  } else if(P.mode === 'stufe'){
+    const l = P.parts[P.parts.length - 1], q = P.parts[P.parts.length - 2], dl = l.lo - q.lo, dh = l.hi - q.hi;
+    const n = +(l.label.match(/Stufe (\d+)/) || [0, P.parts.length])[1] + 1;
+    ins = [Object.assign({}, l, {lo:+(l.lo + dl).toFixed(3), hi:+(l.hi + dh).toFixed(3), label:l.label.replace(/Stufe \d+/, `Stufe ${n}`), note:'noch eine Stufe höher'})];
+    at = P.last.b + 1;
+  } else {
+    const {last, same} = P, src = T.steps.slice(last.a, last.b + 1).map(x => Object.assign({}, x));
+    const lbl0 = last.grp || src[0].label, m = lbl0.match(/(\d+)\/(\d+)/);
+    if(m){ const k = +m[1], N = +m[2];
+      if(k === N && same.length === N){
+        same.forEach((u, j) => { for(let i = u.a; i <= u.b; i++){ const x = T.steps[i];
+          if(x.grp) x.grp = x.grp.replace(new RegExp(`(^|\\D)${j + 1}/${N}(?!\\d)`), `$1${j + 1}/${N + 1}`);
+          x.label = relbl(x.label, j + 1, N, j + 1, N + 1, false); } });
+        src.forEach(x => { if(x.grp) x.grp = x.grp.replace(new RegExp(`(^|\\D)${k}/${N}(?!\\d)`), `$1${N + 1}/${N + 1}`);
+          x.label = relbl(x.label, k, N, N + 1, N + 1, true); });
+      }
+    }
+    if(P.step) src.forEach(x => { x.lo = +(x.lo + P.step).toFixed(3); x.hi = +(x.hi + P.step).toFixed(3); x.note = 'noch eine Stufe höher'; });
+    ins = [...P.rest.map(x => Object.assign({}, x)), ...src];
+    at = last.b + 1;
+  }
+  applyInsert(at, ins, e);
+  T.addInt++; flashMsg(P.mode === 'wdh' ? 'Eine Wiederholung angehängt' : P.mode === 'stufe' ? 'Eine Stufe höher angehängt' : 'Ein Intervall angehängt');
+}
+function addTime(){
+  const e = elapsed(), i = idxAt(e), cur = T.steps[i];
+  if(cur && isBase(cur) && !T.done){ cur.d += 600; restart(); }
+  else {
+    let j = -1; for(let k = i + 1; k < cdStart(); k++) if(isBase(T.steps[k])){ j = k; break; }
+    if(j >= 0){ T.steps[j].d += 600; restart(); }
+    else applyInsert(cdStart(), [S(10, .62, .72, 'Grundlage', 'Verlängerung: ruhig weiterfahren')], e);
+  }
+  T.addMin += 10; flashMsg('10 Min. Grundlage dazu');
+  syncTimer();
+}
+function applyInsert(at, ins, e){
+  const ci = idxAt(e); let passed = T.done;
+  if(!passed && at <= ci && e > T.starts[at]){ at = ci; passed = true; }
+  T.steps.splice(at, 0, ...ins); restart();
+  if(passed){ T.acc = T.starts[at] * 1000; if(T.running) T.t0 = Date.now(); }
+  if(T.done){ T.done = false; $('tDone').classList.remove('show'); }
+  syncTimer();
+}
+function syncTimer(){
+  T.lastIdx = idxAt(elapsed());
+  $('tChart').innerHTML = chartSVG(T.steps, elapsed());
+  drawTrace();
+  const P = intPlan();
+  $('tAddInt').disabled = !P; $('tAddInt').textContent = P && P.mode === 'stufe' ? '+1 Stufe' : P && P.mode === 'wdh' ? '+1 Wiederholung' : '+1 Intervall';
+  updateTimer();
+}
+function flashMsg(t){
+  const ex = [T.addMin ? `+${T.addMin} Min.` : '', T.addInt ? `+${T.addInt} extra` : ''].filter(Boolean).join(' · ');
+  $('tMsg').textContent = `${t}. Heute zusätzlich: ${ex}`;
+}
+$('tAddTime').onclick = addTime;
+$('tAddInt').onclick = addInterval;
+$('tPlay').onclick = () => {
+  if(!T.ctx){ try{ T.ctx = new (window.AudioContext || window.webkitAudioContext)(); }catch(e){} }
+  if(T.ctx && T.ctx.state === 'suspended') T.ctx.resume().catch(() => {});
+  if(T.running){ T.acc += Date.now() - T.t0; T.running = false; }
+  else { if(elapsed() >= T.total){ T.acc = 0; T.done = false; $('tDone').classList.remove('show'); T.rec = []; T.sumP = T.nP = T.sumH = T.nH = 0; } T.t0 = Date.now(); T.running = true; T.lastIdx = idxAt(elapsed()); keepAwake(); }
+  updateTimer();
+};
+$('tFwd').onclick = () => { const i = idxAt(elapsed()); if(i < T.steps.length - 1) setElapsed(T.starts[i + 1]); };
+$('tBack').onclick = () => { const e = elapsed(), i = idxAt(e); setElapsed(e - T.starts[i] > 3 || i === 0 ? T.starts[i] : T.starts[i - 1]); };
+function closeTimer(){
+  if(T.running && elapsed() > 60 && !T.done){ if($('tClose').dataset.sure !== '1'){ $('tClose').dataset.sure = '1'; $('tClose').textContent = 'Wirklich beenden?'; setTimeout(() => { $('tClose').dataset.sure = ''; $('tClose').textContent = 'Beenden'; }, 3000); return; } }
+  $('tClose').dataset.sure = ''; $('tClose').textContent = 'Beenden';
+  clearInterval(T.iv); T.running = false; $('timer').classList.remove('open'); document.body.style.overflow = ''; render();
+}
+$('tClose').onclick = closeTimer;
+$('tMark').onclick = () => { setFlag('done', `${state.week}-${state.key}`, true); closeTimer(); };
+onLive(() => { renderSensors(); if($('timer').classList.contains('open')) updateTimer(); });
+
+/* ================= Start ================= */
+document.querySelectorAll('nav.tabs button').forEach(b => b.onclick = () => { state.tab = b.dataset.tab; if(b.dataset.tab === 'kraft'){ const s = currentSession(); if(s.strength) state.kraft = s.strength; } render(); window.scrollTo(0, 0); });
+$('prevW').onclick = () => { if(state.week > 1){ state.week--; state.banner = ''; render(); } };
+$('nextW').onclick = () => { if(state.week < WEEKS){ state.week++; state.banner = ''; render(); } };
+$('todayBtn').onclick = () => { goToday(); state.tab = 'training'; state.banner = ''; render(); };
+$('ftpMinus').onclick = () => setFtp(state.ftp - 1);
+$('ftpPlus').onclick = () => setFtp(state.ftp + 1);
+$('ftpIn').onchange = e => setFtp(e.target.value);
+$('logBtn').onclick = () => { $('dlg').innerHTML = `<div class="dlg-box"><h3>Bluetooth-Protokoll</h3><pre>${esc(BLOG.join('\n') || 'Noch keine Einträge.')}</pre><div class="dlg-btns"><button class="bigbtn" id="logClose">Schließen</button></div></div>`; $('dlg').hidden = false; $('logClose').onclick = () => { $('dlg').hidden = true; }; };
+
+importFromHash();
+goToday(); render();

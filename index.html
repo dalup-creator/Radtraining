@@ -3,203 +3,365 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0f1318">
+<meta name="theme-color" content="#0b0f14">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>Rad Live</title>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Radklassiker Trainer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#0f1318;--s:#171d24;--s2:#1f2630;--line:#2a333e;--t:#eef1f5;--m:#8f9cab;--ok:#33b37a;--warn:#e2bd2d;--bad:#e5484d;--pw:#f0883a;--hr:#e5484d;color-scheme:dark}
+/* VOICE: Cockpit am Rad, ruhig und klar, große Zahlen.
+   IDEA: Radcomputer-Display auf dunklem Carbon, Zonenfarben als einziges Farbsystem.
+   PICTURE: Intensitätsprofil der Einheit und im Timer Ziel gegen Live-Watt.
+   COLOUR and TYPE: Nachtblau-Schwarz, ein warmes Orange als Aktion, Barlow Condensed für Zahlen.
+   LAYOUT: Kopf mit Woche und FTP, Sensorleiste, Inhalte in Karten, am Handy Navigation unten. */
+:root{
+  --bg:#0b0f14; --bg2:#0f141b; --surface:#141b23; --surface2:#1b242f; --line:#253140; --text:#eef2f6; --muted:#8d9aaa;
+  --accent:#ff6b35; --accent2:#ff8a5c; --onaccent:#140a05; --ok:#2fbf71; --warn:#f0b429; --bad:#ef4b4b;
+  --z1:#7c8693; --z2:#3c8fe6; --z3:#2fbf71; --ss:#e2bd2d; --th:#f0883a; --vo:#e5484d; --an:#a46be0;
+  --display:'Barlow Condensed','Arial Narrow',system-ui,sans-serif; --body:'Barlow',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --r:16px; color-scheme:dark;
+}
 *{box-sizing:border-box;min-width:0}
-html,body{margin:0;background:var(--bg);color:var(--t);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;-webkit-text-size-adjust:100%}
-.wrap{max-width:720px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 14px) 14px calc(env(safe-area-inset-bottom) + 28px);display:flex;flex-direction:column;gap:12px}
-h1{font-size:22px;margin:0}
-.muted{color:var(--m);font-size:14px}
-.status{display:flex;gap:6px;flex-wrap:wrap}
-.pill{padding:4px 10px;border-radius:99px;background:var(--s2);font-size:13px;font-weight:600}
-.pill.ok{color:var(--ok)}.pill.bad{color:var(--bad)}.pill.warn{color:var(--warn)}
-.hint{background:var(--s);border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:12px;padding:10px 12px;font-size:15px}
-.hint:empty{display:none}
-.btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-button{font:inherit;font-weight:700;color:var(--t);background:var(--s2);border:1px solid var(--line);border-radius:14px;min-height:60px;padding:8px 12px;cursor:pointer;text-align:left}
-button:disabled{opacity:.4}
-button.on{border-color:var(--ok)}
-button .st{display:block;font-weight:500;font-size:13px;color:var(--m);margin-top:2px}
-.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.tile{background:var(--s);border:1px solid var(--line);border-radius:16px;padding:12px 14px}
-.tile.main{grid-column:1/-1;border-top:6px solid var(--pw)}
-.tile.hr{border-top:6px solid var(--hr)}
-.tile .l{font-size:13px;color:var(--m);font-weight:600}
-.tile .v{font-size:clamp(48px,14vw,72px);font-weight:800;font-variant-numeric:tabular-nums;line-height:1}
-.tile.main .v{font-size:clamp(84px,30vw,150px)}
-.tile .u{font-size:18px;color:var(--m);font-weight:600;margin-left:6px}
-.tile .sub{font-size:14px;color:var(--m);margin-top:4px;font-variant-numeric:tabular-nums}
-details{background:var(--s);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
-summary{cursor:pointer;font-weight:600;color:var(--m)}
-pre{margin:8px 0 0;max-height:260px;overflow:auto;font-size:12px;white-space:pre-wrap;color:var(--m)}
-ol{margin:6px 0 0;padding-left:20px}
+html,body{margin:0}
+body{background:radial-gradient(1200px 600px at 80% -10%, #1a2433 0%, transparent 60%), var(--bg);background-attachment:fixed;color:var(--text);font:16px/1.5 var(--body);-webkit-font-smoothing:antialiased;overflow-x:clip}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1,h2,h3{font-family:var(--display);font-weight:700;letter-spacing:.005em;margin:0;text-wrap:balance}
+.h1{font-size:clamp(32px,6vw,46px);line-height:1.02}
+.h2{font-size:clamp(28px,5vw,38px);line-height:1.05}
+.num{font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)} .small{font-size:14px} .ink{color:var(--text)}
+a{color:var(--text)}
+
+.wrap{max-width:1180px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 16px) max(16px, env(safe-area-inset-right)) 40px max(16px, env(safe-area-inset-left));display:flex;flex-direction:column;gap:14px}
+
+/* Kopf */
+header.top{display:grid;grid-template-columns:1fr auto;gap:12px 18px;align-items:center}
+.brand small{display:block;color:var(--accent2);font-size:13px;font-weight:600;letter-spacing:.04em}
+.brand h1{font-size:clamp(30px,5vw,40px);line-height:1}
+.meta{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center;font-size:14px}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:99px;background:var(--surface2);border:1px solid var(--line);font-size:13px;font-weight:600;white-space:nowrap}
+.pill i{width:8px;height:8px;border-radius:50%;display:inline-block}
+.pill.warn{color:var(--warn)} .pill.up{color:var(--z3)} .pill.down{color:var(--th)}
+.hright{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.weeknav{display:flex;gap:6px}
+.iconbtn{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--surface);font-size:20px;line-height:1}
+.textbtn{min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--surface);font-weight:600}
+.ftpbox{display:flex;align-items:center;gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:4px 6px}
+.ftpbox .mid{display:flex;flex-direction:column;align-items:center;line-height:1.1}
+.ftpbox label{font-family:var(--display);font-size:13px;color:var(--muted);letter-spacing:.08em;font-weight:600}
+.ftpbox input{width:64px;background:transparent;border:0;font-family:var(--display);font-size:28px;font-weight:800;text-align:center;padding:0}
+.ftpbox input:focus{outline:none;background:var(--surface2);border-radius:8px}
+.ftpbox .wkg{font-size:12px;color:var(--muted)}
+.ftpbox .iconbtn{width:36px;height:36px;border:0;background:var(--surface2);font-size:18px}
+.countdown{text-align:right;font-size:12px;color:var(--muted);line-height:1.1}
+.countdown b{display:block;font-family:var(--display);font-size:30px;color:var(--text);line-height:1}
+
+/* Sensoren */
+.sensbar{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sens{display:grid;grid-template-columns:auto 1fr auto;grid-template-rows:auto auto;gap:0 10px;align-items:center;text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:14px;padding:10px 14px;min-height:60px}
+.sens i{grid-row:1/3;width:12px;height:12px;border-radius:50%;background:var(--z1);box-shadow:0 0 0 4px rgba(124,134,147,.15)}
+.sens.on i{background:var(--ok);box-shadow:0 0 0 4px rgba(47,191,113,.2)}
+.sens.busy i{background:var(--warn);animation:pulse 1s infinite}
+.sens.err i{background:var(--bad)}
+.sens .sl{font-weight:700}
+.sens .sv{grid-row:1/3;grid-column:3;font-family:var(--display);font-size:32px;font-weight:800;line-height:1}
+.sens .sv small{font-size:14px;color:var(--muted);margin-left:3px;font-weight:600}
+.sens .st{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sens.on{border-color:rgba(47,191,113,.45)}
+.sens-off{grid-column:1/-1;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:12px;padding:10px 14px;font-size:15px}
+@keyframes pulse{50%{opacity:.35}}
+.impline{font-size:14px;color:var(--muted);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.impline b{color:var(--warn);font-weight:600}
+.banner{background:var(--surface2);border-left:4px solid var(--accent);border-radius:12px;padding:10px 14px;font-size:15px}
+.banner[hidden]{display:none}
+
+/* Navigation */
+nav.tabs{display:flex;gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:4px;width:max-content;max-width:100%;overflow-x:auto}
+nav.tabs button{border:0;background:transparent;padding:9px 16px;border-radius:12px;font-weight:600;color:var(--muted);white-space:nowrap;display:flex;flex-direction:column;align-items:center;gap:2px}
+nav.tabs button svg{width:20px;height:20px;display:none}
+nav.tabs button[aria-selected="true"]{background:var(--accent);color:var(--onaccent)}
+
+/* Karten und Inhalte */
+main{display:flex;flex-direction:column;gap:14px}
+.card{background:linear-gradient(180deg, var(--surface) 0%, var(--bg2) 100%);border:1px solid var(--line);border-radius:var(--r);padding:18px}
+.card h3{font-size:22px;margin-bottom:10px}
+.col{display:flex;flex-direction:column;gap:14px}
+.sess-head .sub{color:var(--muted);margin-top:6px;font-size:17px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px;scroll-snap-type:x proximity}
+.chip{flex:none;scroll-snap-align:start;border:1px solid var(--line);background:var(--surface);border-radius:14px;padding:8px 14px;text-align:left;line-height:1.25;min-height:52px;font-weight:600}
+.chip small{display:block;color:var(--muted);font-size:12px;font-weight:500}
+.chip[aria-pressed="true"]{border-color:var(--accent);background:var(--surface2);box-shadow:inset 0 -3px 0 var(--accent)}
+.chip.opt{border-style:dashed}
+.done,.tick{color:var(--z3);font-weight:700}
+.adapt{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.hint{padding:12px 14px;border-radius:12px;background:var(--surface2);font-size:15px;margin-top:12px}
+.hint.warnline{border-left:3px solid var(--vo);margin-top:0}
+.linkbtn{background:none;border:0;padding:0;color:var(--accent2);text-decoration:underline;font-weight:600}
+.goal{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.goal h4{margin:0 0 4px;font-size:13px;color:var(--muted);font-weight:600}
+.goal p{margin:0}
+.goal .when{grid-column:1/-1;font-size:14px;color:var(--muted);border-top:1px solid var(--line);padding-top:10px}
+.manrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:8px 0}
+.manrow button{width:44px;height:40px;border:1px solid var(--line);border-radius:10px;background:transparent;font-size:18px}
+.manrow b{min-width:56px;text-align:center}
+.vlist{margin:6px 0 0;padding-left:18px;line-height:1.8}
+.vlist .linkbtn{margin-left:8px;font-weight:500}
+
+.tgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:14px;align-items:stretch}
+.chart{display:flex;align-items:center}
+.chart svg{display:block;width:100%;height:auto}
+.chart .grid{stroke:var(--line);stroke-width:1}
+.chart .ftp{stroke:var(--muted);stroke-dasharray:6 6;stroke-width:1.5}
+.chart text{fill:var(--muted);font-family:var(--body);font-size:13px}
+.chart .cursor{stroke:#fff;stroke-width:3}
+.chart .trace{fill:none;stroke:#fff;stroke-width:2.5;stroke-linejoin:round;opacity:.9;vector-effect:non-scaling-stroke}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.stat{background:var(--surface2);border-radius:12px;padding:10px 12px}
+.stat small{display:block;color:var(--muted);font-size:13px}
+.stat b{font-family:var(--display);font-size:30px;font-weight:700;line-height:1.1}
+.dist{display:flex;height:10px;border-radius:6px;overflow:hidden;margin:4px 0 8px;gap:2px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;color:var(--muted)}
+.legend i,.phases i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}
+.bigbtn{width:100%;min-height:58px;border:0;border-radius:14px;background:linear-gradient(180deg,var(--accent2),var(--accent));color:var(--onaccent);font-family:var(--display);font-size:24px;font-weight:800;letter-spacing:.02em;margin-top:14px;box-shadow:0 8px 24px -10px rgba(255,107,53,.7)}
+.ghostbtn{width:100%;min-height:48px;border:1px solid var(--line);border-radius:12px;background:transparent;font-weight:600;margin-top:10px}
+.ghostbtn.on{border-color:var(--z3);color:var(--z3)}
+.ghostbtn.soft{border-color:var(--th);color:var(--th)}
+
+table{width:100%;border-collapse:collapse}
+th{font-weight:600;color:var(--muted);font-size:13px;text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:0}
+.r{text-align:right}
+.steps td.w,.ztab td.w,.pace td.w{font-family:var(--display);font-size:20px;font-weight:700;white-space:nowrap}
+.steps td.t{white-space:nowrap}
+.steps .lab{font-weight:600}
+.steps .note{color:var(--muted);font-size:14px}
+.zbar{width:6px;padding:0 4px 0 0}
+.zbar span{display:block;width:5px;min-height:38px;height:100%;border-radius:3px}
+.kv{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:15px;margin:6px 0 12px;color:var(--muted)}
+.kv b{display:block;font-family:var(--display);font-size:22px;font-weight:700;color:var(--text)}
+.result{font-family:var(--display);font-size:30px;font-weight:800}
+.scroll{overflow-x:auto}
+.sv-head{display:flex;justify-content:space-between;gap:8px 12px;align-items:baseline;flex-wrap:wrap;margin-bottom:6px}
+.sv-head h3{margin:0}
+.badge{display:inline-block;font-size:12px;font-weight:600;padding:1px 7px;border-radius:6px;background:var(--surface2);border:1px solid var(--line);margin-left:4px;font-family:var(--body)}
+.check,.rules,.find{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px}
+
+.kraft-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-end;flex-wrap:wrap}
+.seg{display:flex;gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:4px}
+.seg button{border:0;background:transparent;padding:8px 16px;border-radius:9px;font-weight:600;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--surface2);color:var(--text)}
+.ex-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.ex{display:flex;flex-direction:column;gap:10px}
+.ex-top{display:flex;justify-content:space-between;gap:10px}
+.ex h3{font-size:24px;margin:0}
+.ex .nr{font-family:var(--display);color:var(--accent2);font-size:16px;font-weight:700}
+.reps{background:var(--surface2);border-radius:8px;padding:4px 10px;font-weight:600;white-space:nowrap;font-size:14px;align-self:flex-start}
+.ex ol{margin:0;padding-left:20px}
+.ex .cue{font-size:14px;display:grid;grid-template-columns:auto 1fr;gap:4px 10px}
+.ex .cue span:nth-child(odd){color:var(--muted);font-weight:600}
+.video{display:inline-flex;align-items:center;gap:8px;align-self:flex-start;margin-top:auto;padding:10px 14px;border-radius:10px;background:var(--surface2);text-decoration:none;font-weight:600}
+.video svg{width:18px;height:18px}
+.ex.isdone{border-color:var(--z3)}
+.ex .ghostbtn{margin-top:0}
+.exprog{margin-left:8px;color:var(--z3);font-weight:700}
+.timeline{display:grid;grid-template-columns:repeat(25,1fr);gap:3px;margin:8px 0 6px}
+.timeline button{height:34px;border:0;border-radius:5px;opacity:.55;padding:0;font-size:11px;color:#101419;font-weight:700;position:relative}
+.timeline button.cur{opacity:1;outline:2px solid #fff;outline-offset:1px}
+.timeline button.rec{background-image:repeating-linear-gradient(135deg,transparent 0 4px,rgba(0,0,0,.25) 4px 7px)}
+.timeline button.hol::after{content:"";position:absolute;left:3px;right:3px;bottom:-6px;height:3px;border-radius:2px;background:#fff}
+.phases{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--muted);margin-top:10px}
+.weeks tr{cursor:pointer}
+.weeks tr.cur td{background:var(--surface2)}
+.weeks .wk{font-family:var(--display);font-size:22px;font-weight:700}
+.zgrid,.race-grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:14px;align-items:start}
+.calc{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0}
+.calc input{width:110px;height:48px;border-radius:10px;border:1px solid var(--line);background:var(--surface2);padding:0 12px;font-size:20px}
+
+/* Dialog */
+#dlg{position:fixed;inset:0;background:rgba(5,8,12,.75);z-index:30;display:flex;align-items:center;justify-content:center;padding:16px}
+#dlg[hidden]{display:none}
+.dlg-box{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:18px;max-width:520px;width:100%;display:flex;flex-direction:column;gap:12px;max-height:90vh;overflow:auto}
+.dlg-box textarea{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:16px}
+.dlg-box pre{margin:0;font-size:12px;white-space:pre-wrap;color:var(--muted);max-height:50vh;overflow:auto}
+.dlg-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.dlg-btns > :only-child{grid-column:1/-1}
+.dlg-btns .bigbtn,.dlg-btns .ghostbtn{margin:0;min-height:52px;font-size:18px}
+
+/* Timer */
+#timer{position:fixed;inset:0;background:var(--bg);z-index:20;display:none;flex-direction:column;padding:calc(env(safe-area-inset-top) + 10px) 14px calc(env(safe-area-inset-bottom) + 12px);gap:10px;overflow-y:auto}
+#timer.open{display:flex}
+.t-top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.t-top h2{font-size:22px;line-height:1.1}
+.t-top .t-total{color:var(--muted);font-size:14px;display:flex;gap:12px;white-space:nowrap}
+#timer .sensbar .sens{min-height:48px;padding:6px 12px}
+#timer .sensbar .sens .sv{font-size:24px}
+.t-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:10px;flex:1 0 auto}
+.t-hero{--zc:var(--z2);border-radius:20px;padding:16px 18px;background:var(--surface);border:1px solid var(--line);border-top:8px solid var(--zc);display:flex;flex-direction:column;gap:8px}
+.t-label{font-family:var(--display);font-size:clamp(24px,5vw,34px);font-weight:700;line-height:1.05}
+.t-note{color:var(--muted);font-size:16px}
+.t-pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:stretch}
+.t-cell{background:var(--surface2);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;justify-content:center}
+.t-cell small{color:var(--muted);font-size:13px;font-weight:600}
+.t-big{font-family:var(--display);font-weight:800;font-size:clamp(36px,9vw,100px);line-height:.95;font-variant-numeric:tabular-nums;white-space:nowrap}
+.t-big small{font-size:.32em;color:var(--muted);margin-left:5px;font-weight:600}
+.t-live{border:2px solid transparent;transition:border-color .3s, background .3s}
+.t-live.ok{border-color:var(--ok);background:rgba(47,191,113,.12)}
+.t-live.ok .t-big{color:#7de3a8}
+.t-live.low{border-color:var(--z2);background:rgba(60,143,230,.12)}
+.t-live.low .t-big{color:#8cc0f5}
+.t-live.high{border-color:var(--bad);background:rgba(239,75,75,.12)}
+.t-live.high .t-big{color:#ff8f8f}
+.t-live .na{color:var(--muted)}
+.t-livetxt{font-weight:700;font-size:15px}
+.t-mini{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.t-mini div{background:var(--surface2);border-radius:12px;padding:8px 10px}
+.t-mini small{display:block;color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.t-mini b{font-family:var(--display);font-size:28px;font-weight:700;line-height:1.05}
+.t-side{display:flex;flex-direction:column;gap:10px}
+.t-clock{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:14px 18px}
+.t-clock small{color:var(--muted);font-size:13px;font-weight:600}
+.t-remain{font-family:var(--display);font-weight:800;font-size:clamp(52px,10vw,96px);line-height:1;font-variant-numeric:tabular-nums}
+.t-bar{height:8px;border-radius:4px;background:var(--surface2);overflow:hidden;margin-top:8px}
+.t-bar span{display:block;height:100%;width:0;background:var(--accent)}
+.t-next{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px 16px;font-size:16px}
+.t-extra{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.t-extra button{min-height:50px;border-radius:14px;border:1px dashed var(--accent);background:transparent;font-family:var(--display);font-size:20px;font-weight:700}
+.t-extra button:disabled{opacity:.3;border-style:solid;border-color:var(--line)}
+.t-msg{color:var(--accent2);font-size:14px;min-height:1.2em;text-align:center}
+.t-controls{display:grid;grid-template-columns:1fr 2fr 1fr;gap:10px}
+.t-controls button{min-height:64px;border-radius:16px;border:1px solid var(--line);background:var(--surface);font-family:var(--display);font-size:24px;font-weight:700}
+.t-controls .play{background:linear-gradient(180deg,var(--accent2),var(--accent));color:var(--onaccent);border:0;font-weight:800}
+.t-done{display:none;background:var(--surface2);border:1px solid var(--z3);border-radius:14px;padding:14px 16px;font-size:17px;flex-direction:column;gap:10px}
+.t-done.show{display:flex}
+
+/* Schmal: Navigation unten, alles einspaltig */
+@media (max-width:860px){
+  .tgrid,.zgrid,.race-grid,.ex-grid,.goal{grid-template-columns:1fr}
+  .t-grid{grid-template-columns:1fr}
+}
+@media (max-width:700px){
+  .wrap{padding-bottom:calc(env(safe-area-inset-bottom) + 96px);gap:12px}
+  header.top{grid-template-columns:1fr}
+  .hright{justify-content:space-between}
+  .countdown{order:-1;text-align:left}
+  nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:15;width:auto;border-radius:0;border-width:1px 0 0;padding:6px 6px calc(env(safe-area-inset-bottom) + 6px);background:rgba(15,20,27,.96);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);justify-content:space-between;overflow:visible}
+  nav.tabs button{flex:1;padding:6px 2px;font-size:11px;border-radius:10px}
+  nav.tabs button svg{display:block}
+  nav.tabs button[aria-selected="true"]{background:transparent;color:var(--accent)}
+  .card{padding:14px}
+  .sens .sv{font-size:26px}
+  .sens .st{display:none}
+  .t-mini b{font-size:24px}
+  .t-top h2{font-size:18px} #tStep{display:none}
+  .t-remain{font-size:56px}
+  .hright{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center}
+  .weeknav{justify-content:center}
+  .weeknav .textbtn{padding:0 10px}
+  .ftpbox .iconbtn{display:none}
+  .ftpbox{padding:2px 8px}
+  .countdown b{font-size:24px}
+  .brand h1{font-size:30px}
+  .t-controls button{min-height:58px;font-size:20px;white-space:nowrap}
+  .timeline{grid-template-columns:repeat(13,1fr)}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <div>
-    <h1>Rad Live · Leistung + Puls</h1>
-    <div class="muted">Vorher Zwift, Radcomputer und andere Apps trennen, die die Pedale belegen könnten.</div>
-  </div>
+  <header class="top">
+    <div class="brand">
+      <small>Eschborn–Frankfurt · 1. Mai 2027 · lange Runde</small>
+      <h1 id="hWeek" class="num">Woche 1 von 25</h1>
+      <div class="meta" id="hMeta"></div>
+    </div>
+    <div class="hright">
+      <div class="countdown" id="countdown"></div>
+      <div class="weeknav">
+        <button class="iconbtn" id="prevW" aria-label="Vorherige Woche">‹</button>
+        <button class="textbtn" id="todayBtn">Heute</button>
+        <button class="iconbtn" id="nextW" aria-label="Nächste Woche">›</button>
+      </div>
+      <div class="ftpbox">
+        <button class="iconbtn" id="ftpMinus" aria-label="FTP minus 1">−</button>
+        <div class="mid"><label for="ftpIn">FTP</label><input id="ftpIn" class="num" type="number" inputmode="numeric" min="60" max="500"><span class="wkg num" id="wkg"></span></div>
+        <button class="iconbtn" id="ftpPlus" aria-label="FTP plus 1">+</button>
+      </div>
+    </div>
+  </header>
 
-  <div class="status" id="env"></div>
-  <div class="hint" id="hint"></div>
+  <div class="sensbar" id="sensMain"></div>
+  <div class="impline"><span id="impLine"></span><button class="linkbtn small" id="logBtn">Bluetooth-Protokoll</button></div>
+  <div class="banner" id="banner" hidden></div>
 
-  <div class="btns">
-    <button id="bPm">Assioma verbinden<span class="st" id="sPm">nicht verbunden</span></button>
-    <button id="bHr">Puls verbinden<span class="st" id="sHr">nicht verbunden</span></button>
-  </div>
+  <nav class="tabs" role="tablist" aria-label="Bereiche">
+    <button role="tab" data-tab="training" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="6" cy="16" r="4"/><circle cx="18" cy="16" r="4"/><path d="M6 16l4-8h5l3 8M10 8l-1-2H7M14 8l2-3h2"/></svg>Training</button>
+    <button role="tab" data-tab="kraft" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9v6M8 7v10M16 7v10M20 9v6M8 12h8"/></svg>Kraft</button>
+    <button role="tab" data-tab="plan" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>Plan</button>
+    <button role="tab" data-tab="zonen" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 20V14M10 20V9M15 20V12M20 20V5"/></svg>Zonen</button>
+    <button role="tab" data-tab="camp" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="3"/><path d="M12 2v1M12 13v1M5 8H4M20 8h-1M3 20c3-3 6-4 9-4s6 1 9 4"/></svg>Lager</button>
+    <button role="tab" data-tab="rennen" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg>Renntag</button>
+  </nav>
 
-  <div class="tiles">
-    <div class="tile main"><div class="l">Leistung (3 s)</div><div><span class="v" id="vPw">--</span><span class="u">W</span></div><div class="sub" id="vPwNow">jetzt –</div></div>
-    <div class="tile"><div class="l">Trittfrequenz</div><div><span class="v" id="vCad">--</span><span class="u">U/min</span></div></div>
-    <div class="tile hr"><div class="l">Puls</div><div><span class="v" id="vHr">--</span><span class="u">bpm</span></div></div>
-  </div>
-
-  <details>
-    <summary>So klappt die Verbindung</summary>
-    <ol>
-      <li><b>Assioma:</b> ein paar Kurbelumdrehungen machen, dann „Assioma verbinden“ tippen und die Pedale in der Liste wählen.</li>
-      <li><b>Puls:</b> Pulsgurt anlegen oder auf der Polar-Uhr die Pulsübertragung einschalten und ein Training starten. Dann „Puls verbinden“ tippen und das Gerät wählen.</li>
-      <li><b>Gerät wechseln:</b> Auf einen verbundenen Knopf tippen trennt das Gerät. Beim nächsten Tippen kommt wieder die Auswahl.</li>
-      <li>Erscheint kein Auswahlfenster: In den iPhone-Einstellungen → Bluefy → Bluetooth erlauben.</li>
-      <li>Bildschirm nicht sperren lassen, sonst bricht die Verbindung ab.</li>
-    </ol>
-  </details>
-
-  <details open>
-    <summary>Protokoll (bei Problemen Screenshot schicken)</summary>
-    <pre id="log"></pre>
-  </details>
+  <main id="view"></main>
 </div>
 
-<script>
-{
-const $ = id => document.getElementById(id);
-const set = (id, v) => { $(id).textContent = v; };
-function log(msg){ const t = new Date().toLocaleTimeString('de-DE'); $('log').textContent = `[${t}] ${msg}\n` + $('log').textContent.slice(0, 8000); }
-const hex = dv => Array.from(new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength)).map(b => b.toString(16).padStart(2, '0')).join(' ');
+<section id="timer" aria-label="Trainingstimer">
+  <div class="t-top">
+    <h2 id="tTitle">Training</h2>
+    <div class="t-total num"><span id="tStep"></span><span id="tElapsed"></span></div>
+    <button class="textbtn" id="tClose">Beenden</button>
+  </div>
+  <div class="sensbar" id="sensTimer"></div>
+  <div class="t-grid">
+    <div class="t-hero" id="tHero">
+      <div class="t-label" id="tLabel"></div>
+      <div class="t-pair">
+        <div class="t-cell"><small>Ziel</small><div class="t-big" id="tWatts"></div></div>
+        <div class="t-cell t-live" id="tLiveBox"><small>Jetzt · 3 s</small><div class="t-big" id="tLive">--</div><div class="t-livetxt" id="tLiveTxt"></div></div>
+      </div>
+      <div class="t-note" id="tNote"></div>
+      <div class="t-mini">
+        <div><small>Ø Abschn.</small><b class="num" id="tAvgStep">--</b></div>
+        <div><small>U/min</small><b class="num" id="tCad">--</b></div>
+        <div><small>Puls</small><b class="num" id="tHr">--</b></div>
+        <div><small>Ø gesamt</small><b class="num" id="tAvgAll">--</b></div>
+      </div>
+    </div>
+    <div class="t-side">
+      <div class="t-clock">
+        <small>Noch in diesem Abschnitt</small>
+        <div class="t-remain" id="tRemain">0:00</div>
+        <div class="t-bar"><span id="tBar"></span></div>
+      </div>
+      <div class="t-next" id="tNext"></div>
+      <div class="card chart" style="padding:8px" id="tChart"></div>
+    </div>
+  </div>
+  <div class="t-done" id="tDone"><div id="tDoneTxt"></div><button class="textbtn" id="tMark">Als erledigt markieren</button></div>
+  <div class="t-msg num" id="tMsg"></div>
+  <div class="t-extra">
+    <button id="tAddTime">+10 Min.</button>
+    <button id="tAddInt">+1 Intervall</button>
+  </div>
+  <div class="t-controls">
+    <button id="tBack">‹ Zurück</button>
+    <button class="play" id="tPlay">Start</button>
+    <button id="tFwd">Weiter ›</button>
+  </div>
+</section>
 
-/* ---------- Umgebung prüfen ---------- */
-const bt = navigator.bluetooth;
-const uuid = n => '0000' + n.toString(16).padStart(4, '0') + '-0000-1000-8000-00805f9b34fb';
-const hasBt = !!(bt && bt.requestDevice);
-const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-let inFrame = false; try{ inFrame = window.self !== window.top; }catch(e){ inFrame = true; }
-function pill(txt, cls){ const s = document.createElement('span'); s.className = 'pill ' + cls; s.textContent = txt; $('env').appendChild(s); }
-pill(hasBt ? 'Bluetooth im Browser: ja' : 'Bluetooth im Browser: nein', hasBt ? 'ok' : 'bad');
-if(inFrame) pill('läuft in einem Rahmen', 'warn');
-if(!hasBt){
-  $('hint').innerHTML = isIOS ? 'Dieser Browser kann kein Bluetooth. Öffne diese Adresse in <b>Bluefy</b>.' : 'Dieser Browser kann kein Bluetooth. Nimm Chrome oder Edge (Android, Windows, Mac) oder Bluefy (iPhone, iPad).';
-  $('bPm').disabled = $('bHr').disabled = true;
-} else if(bt.getAvailability){
-  bt.getAvailability().then(ok => { if(!ok) $('hint').textContent = 'Bluetooth ist aus oder für diesen Browser nicht erlaubt. Prüfe Kontrollzentrum und iPhone-Einstellungen → Bluefy → Bluetooth.'; }).catch(() => {});
-}
-log(`Start. Bluetooth: ${hasBt}, Rahmen: ${inFrame}, ${navigator.userAgent}`);
+<div id="dlg" hidden></div>
 
-/* ---------- Bildschirm wach halten ---------- */
-let wake = null;
-async function keepAwake(){
-  try{ if('wakeLock' in navigator && !wake){ wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); log('Bildschirm bleibt an'); } }
-  catch(e){ log('Bildschirm wach halten nicht möglich: ' + e.message); }
-}
-document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible' && (pm.dev || hr.dev)) keepAwake(); });
-
-/* ---------- Gemeinsame Verbindungslogik mit automatischem Wiederverbinden ---------- */
-function makeSensor(o){
-  const s = {dev:null, tries:0, manual:false};
-  async function start(){
-    set(o.st, 'verbinde …'); log(o.name + ': verbinde');
-    const srv = await s.dev.gatt.connect(); log(o.name + ': verbunden, suche Dienst');
-    const svc = await srv.getPrimaryService(uuid(o.service)); log(o.name + ': Dienst gefunden');
-    const ch = await svc.getCharacteristic(uuid(o.char));
-    ch.addEventListener('characteristicvaluechanged', e => {
-      const dv = e.target.value;
-      if(o.raw++ < 3) log(o.name + ' roh: ' + hex(dv));
-      try{ o.onData(dv); }catch(err){ log(o.name + ' Lesefehler: ' + err.message + ' | ' + hex(dv)); }
-    });
-    await ch.startNotifications();
-    s.tries = 0;
-    set(o.st, '✓ ' + (s.dev.name || 'verbunden') + ' · antippen zum Trennen'); $(o.btn).classList.add('on');
-    log(o.name + ': Daten laufen');
-  }
-  async function reconnect(){
-    $(o.btn).classList.remove('on');
-    if(s.manual) return;
-    while(s.tries < 5){
-      s.tries++; set(o.st, `getrennt, neuer Versuch ${s.tries}/5 …`); log(o.name + ': getrennt, verbinde neu (' + s.tries + ')');
-      await new Promise(r => setTimeout(r, 1500 * s.tries));
-      try{ await start(); return; }catch(e){ log(o.name + ': ' + e.message); }
-    }
-    set(o.st, 'getrennt – neu antippen');
-  }
-  $(o.btn).onclick = async () => {
-    if(s.dev){ s.manual = true; s.dev.removeEventListener('gattserverdisconnected', reconnect); try{ if(s.dev.gatt.connected) s.dev.gatt.disconnect(); }catch(e){}
-      log(o.name + ': ' + (s.dev.name || 'Gerät') + ' getrennt'); s.dev = null; $(o.btn).classList.remove('on'); set(o.st, 'getrennt – antippen, um ein Gerät zu wählen'); return; }
-    s.manual = false; s.tries = 0;
-    try{
-      if(!s.dev){
-        set(o.st, 'suche …'); log(o.name + ': Suche gestartet');
-        const dog = setTimeout(() => { if($(o.st).textContent.startsWith('suche')) { set(o.st, 'kein Auswahlfenster'); log(o.name + ': kein Auswahlfenster nach 15 s – Bluetooth-Erlaubnis für Bluefy prüfen.'); } }, 15000);
-        s.dev = await bt.requestDevice({filters:[{services:[uuid(o.service)]}], optionalServices:[uuid(o.service)]});
-        clearTimeout(dog);
-        log(o.name + ' gewählt: ' + (s.dev.name || '(ohne Name)'));
-        s.dev.addEventListener('gattserverdisconnected', reconnect);
-      }
-      set(o.st, 'verbinde …');
-      await start();
-      keepAwake();
-    }catch(err){
-      const why = err.name === 'NotFoundError' ? 'keins gewählt / nicht gefunden' : err.name === 'SecurityError' ? 'nicht erlaubt' : 'Fehler: ' + (err.message || err.name || err);
-      set(o.st, why); log(o.name + '-Fehler: ' + err.name + ' – ' + err.message + ' – ' + String(err));
-      s.dev = null;
-    }
-  };
-  return s;
-}
-
-/* ---------- Assioma: Cycling Power Measurement (0x1818 / 0x2A63) ---------- */
-let lastCrank = null, lastCrankChange = 0, buf = [], lastPm = 0;
-function onPower(dv){
-  let o = 0; const f = dv.getUint16(o, true); o += 2;
-  const p = dv.getInt16(o, true); o += 2;
-  const now = Date.now(); lastPm = now;
-  if(f & 0x0001) o += 1;          // Balance
-  if(f & 0x0004) o += 2;          // Drehmoment
-  if(f & 0x0010) o += 6;          // Radumdrehungen
-  if(f & 0x0020){                 // Kurbelumdrehungen
-    const revs = dv.getUint16(o, true), t = dv.getUint16(o + 2, true);
-    if(lastCrank){
-      const dr = (revs - lastCrank.revs + 65536) % 65536, dt = ((t - lastCrank.t + 65536) % 65536) / 1024;
-      if(dr > 0 && dt > 0){ const c = dr / dt * 60; if(c < 250){ set('vCad', Math.round(c)); lastCrankChange = now; } }
-    }
-    lastCrank = {revs, t};
-  }
-  buf.push({t:now, p}); while(buf.length && now - buf[0].t > 3000) buf.shift();
-  set('vPw', Math.round(buf.reduce((a, x) => a + x.p, 0) / buf.length));
-  set('vPwNow', 'jetzt ' + p + ' W');
-}
-const pm = makeSensor({name:'Assioma', service:0x1818, char:0x2a63, btn:'bPm', st:'sPm', raw:0, onData:onPower});
-
-/* ---------- Polar: Heart Rate Measurement (0x180D / 0x2A37) ---------- */
-let lastHr = 0;
-function onHr(dv){
-  const f = dv.getUint8(0), v = (f & 1) ? dv.getUint16(1, true) : dv.getUint8(1);
-  if(v > 0){ set('vHr', v); lastHr = Date.now(); }
-}
-const hr = makeSensor({name:'Polar', service:0x180d, char:0x2a37, btn:'bHr', st:'sHr', raw:0, onData:onHr});
-
-/* Im Stillstand senden die Pedale oft nichts mehr: Anzeige auf 0 setzen */
-setInterval(() => {
-  const now = Date.now();
-  if(lastPm && now - lastPm > 3000){ set('vPw', 0); set('vPwNow', 'jetzt 0 W'); buf = []; }
-  if(lastCrankChange && now - lastCrankChange > 3000) set('vCad', 0);
-  if(lastHr && now - lastHr > 5000) set('vHr', '--');
-}, 1000);
-}
-</script>
+<script src="js/plan.js"></script>
+<script src="js/views.js"></script>
+<script src="js/ble.js"></script>
+<script src="js/app.js"></script>
 </body>
 </html>
