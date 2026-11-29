@@ -398,8 +398,8 @@ function recordSample(e, i){
   if(!T.running || sec === T.recSec) return;
   T.recSec = sec;
   const pmOn = SENS.pm.status === 'on' && LIVE.pw3 != null;
-  if(i !== T.stepIdx){ T.stepIdx = i; T.stepSum = 0; T.stepN = 0; }
-  if(pmOn){ T.rec.push({e:sec, p:LIVE.pw3, i}); T.stepSum += LIVE.pw3; T.stepN++; T.sumP += LIVE.pw3; T.nP++; }
+  if(i !== T.stepIdx){ T.stepIdx = i; T.stepSum = 0; T.stepN = 0; T.stepCad = 0; T.stepCadN = 0; }
+  if(pmOn){ T.rec.push({e:sec, p:LIVE.pw3, i}); T.stepSum += LIVE.pw3; T.stepN++; T.sumP += LIVE.pw3; T.nP++; if(LIVE.cad > 0){ T.stepCad = (T.stepCad || 0) + LIVE.cad; T.stepCadN = (T.stepCadN || 0) + 1; } }
   if(SENS.hr.status === 'on' && LIVE.hr){ T.sumH += LIVE.hr; T.nH++; }
   if(sec % 3 === 0) drawTrace();
 }
@@ -408,6 +408,27 @@ function drawTrace(){
   const maxP = +svg.dataset.maxp, tot = +svg.dataset.tot, H = 200, top = 12, bot = 26;
   const pts = T.rec.map(r => `${(r.e / tot * 1000).toFixed(1)},${(top + (H - top - bot) * (1 - Math.min(r.p / state.ftp, maxP) / maxP)).toFixed(1)}`);
   pl.setAttribute('points', pts.join(' '));
+}
+/* Ziel-Trittfrequenz je Abschnitt: aus der Notiz des Plans, sonst ein Standardbereich */
+function cadTarget(st){
+  const n = st.note || '';
+  if(!/darin/.test(n)){
+    let m = n.match(/(\d{2,3})\s*[–-]\s*(\d{2,3})\s*U\/min/); if(m) return [+m[1], +m[2]];
+    m = n.match(/(\d{2,3})\+\s*U\/min/); if(m) return [+m[1], +m[1] + 15];
+  }
+  if(st.lo >= 1.4) return null;            // Antritte und Sprints: frei
+  if(st.lo >= .76) return [85, 95];         // Tempo, Sweet Spot, Schwelle, VO2max ohne eigene Vorgabe
+  return [80, 95];                          // Einfahren, Grundlage, Pausen
+}
+function cadStatus(st){
+  const t = cadTarget(st), c = LIVE.cad;
+  if(!t) return {cls:'free', tgt:'frei', txt:'nach Gefühl'};
+  const tgt = `${t[0]}–${t[1]}`;
+  if(SENS.pm.status !== 'on' || c == null) return {cls:'', tgt, txt:''};
+  if(c === 0) return {cls:'', tgt, txt:'kein Tritt'};
+  if(c < t[0] - 1) return {cls:'low', tgt, txt:`${t[0] - c} U/min mehr`};
+  if(c > t[1] + 1) return {cls:'high', tgt, txt:`${c - t[1]} U/min weniger`};
+  return {cls:'ok', tgt, txt:'im Ziel'};
 }
 function liveStatus(st){
   if(SENS.pm.status !== 'on' || LIVE.pw3 == null) return {cls:'none', txt:''};
@@ -429,7 +450,11 @@ function updateTimer(){
   $('tLive').innerHTML = SENS.pm.status === 'on' && LIVE.pw3 != null ? `${LIVE.pw3}<small>W</small>` : '<span class="na">--</span>';
   $('tLiveTxt').textContent = SENS.pm.status === 'on' ? (ls.txt || 'warte auf Daten …') : 'Leistung oben verbinden';
   $('tAvgStep').textContent = T.stepIdx === i && T.stepN ? Math.round(T.stepSum / T.stepN) : '--';
-  $('tCad').textContent = SENS.pm.status === 'on' && LIVE.cad != null ? LIVE.cad : '--';
+  $('tCad').textContent = T.stepIdx === i && T.stepCadN ? Math.round(T.stepCad / T.stepCadN) : '--';
+  const cs = cadStatus(st);
+  $('tCadBox').className = 't-cadrow ' + cs.cls;
+  $('tCadNow').innerHTML = SENS.pm.status === 'on' && LIVE.cad != null ? `${LIVE.cad}<small>U/min</small>` : '--';
+  $('tCadTgt').textContent = cs.tgt; $('tCadTxt').textContent = cs.txt; $('tCadTxt').hidden = !cs.txt;
   $('tHr').textContent = SENS.hr.status === 'on' && LIVE.hr ? LIVE.hr : '--';
   $('tAvgAll').textContent = T.nP ? Math.round(T.sumP / T.nP) : '--';
   $('tRemain').textContent = fmt(Math.ceil(remain - 0.001));

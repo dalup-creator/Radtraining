@@ -272,6 +272,17 @@ details summary{cursor:pointer}
 .fig text.cur{fill:var(--l1);font-weight:700}
 .fig text.lab{fill:var(--l1);font-weight:600}
 @media (max-width:700px){ .kgrid{grid-template-columns:1fr 1fr} nav.tabs button{font-size:9.5px} nav.tabs button svg{width:24px;height:24px} }
+.t-cadrow{display:grid;grid-template-columns:1fr auto;align-items:center;gap:12px;background:var(--g2);border-radius:16px;padding:10px 16px;border:2px solid transparent;transition:border-color .3s, background .3s}
+.t-cadrow small{display:block;font-size:13px;color:var(--l2)}
+.t-cadv{font-family:var(--fontD);font-weight:700;font-size:clamp(48px,14vw,84px);line-height:1;letter-spacing:-.03em;transition:color .3s}
+.t-cadv small{display:inline;font-size:.28em;color:var(--l2);margin-left:5px;letter-spacing:0;font-weight:600}
+.t-cadr{text-align:right}
+.t-cadr b{display:block;font-family:var(--fontD);font-size:26px;font-weight:700;letter-spacing:-.02em}
+.t-cadtxt{display:inline-block;margin-top:4px;font-size:14px;font-weight:600;padding:3px 10px;border-radius:99px;background:var(--g3);color:var(--l2)}
+.t-cadrow.ok{border-color:var(--ok);background:var(--okBg)} .t-cadrow.ok .t-cadv{color:var(--ok)} .t-cadrow.ok .t-cadtxt{background:var(--okBg);color:var(--ok)}
+.t-cadrow.low{border-color:var(--blue);background:var(--blueBg)} .t-cadrow.low .t-cadv{color:#64b5ff} .t-cadrow.low .t-cadtxt{background:var(--blueBg);color:#64b5ff}
+.t-cadrow.high{border-color:var(--bad);background:var(--badBg)} .t-cadrow.high .t-cadv{color:#ff6961} .t-cadrow.high .t-cadtxt{background:var(--badBg);color:#ff6961}
+.t-cadrow.free .t-cadr b{color:var(--l2)}
 /* Dialog */
 #dlg{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:30;display:flex;align-items:flex-end;justify-content:center;padding:16px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 #dlg[hidden]{display:none}
@@ -355,6 +366,14 @@ details summary{cursor:pointer}
   .t-grid{grid-template-columns:1fr}
 }
 @media (max-width:420px){
+  .t-big{font-size:clamp(64px,19vw,120px)}
+  .t-live{padding:2px 0 0}
+  .t-main{gap:4px;padding:14px 16px}
+  .t-labelrow{font-size:20px}
+  .t-cadv{font-size:56px}
+  .t-sub b{font-size:34px}
+  .t-fuel:not(.on){padding:6px 10px}
+  .t-fuel:not(.on) .lamp{width:32px;height:32px}
   .kpis{gap:8px}
   .kpi{padding:8px 12px}
   .kpi b,.kv-row input{font-size:22px}
@@ -465,6 +484,10 @@ details summary{cursor:pointer}
     <div class="t-main" id="tHero">
       <div class="t-labelrow"><i></i><span id="tLabel"></span></div>
       <div class="t-live" id="tLiveBox"><div class="t-big" id="tLive">--</div><div class="t-livetxt" id="tLiveTxt"></div></div>
+      <div class="t-cadrow" id="tCadBox">
+        <div><small>Trittfrequenz</small><div class="t-cadv num" id="tCadNow">--</div></div>
+        <div class="t-cadr"><small>Ziel</small><b class="num" id="tCadTgt">–</b><span class="t-cadtxt" id="tCadTxt"></span></div>
+      </div>
       <div class="t-sub">
         <div><small>Ziel</small><b class="num" id="tWatts"></b></div>
         <div><small>Noch im Abschnitt</small><b class="num" id="tRemain">0:00</b></div>
@@ -475,7 +498,7 @@ details summary{cursor:pointer}
     <div class="t-side">
       <div class="t-mini">
         <div><small>Ø Abschnitt</small><b class="num" id="tAvgStep">--</b></div>
-        <div><small>U/min</small><b class="num" id="tCad">--</b></div>
+        <div><small>Ø U/min</small><b class="num" id="tCad">--</b></div>
         <div><small>Puls</small><b class="num" id="tHr">--</b></div>
         <div><small>Ø gesamt</small><b class="num" id="tAvgAll">--</b></div>
       </div>
@@ -498,11 +521,11 @@ details summary{cursor:pointer}
 
 <div id="dlg" hidden></div>
 
-<script src="js/plan.js?v=1795947571"></script>
-<script src="js/views.js?v=1795947571"></script>
-<script src="js/ble.js?v=1795947571"></script>
-<script src="js/strava.js?v=1795947571"></script>
-<script src="js/bilanz.js?v=1795947571"></script>
-<script src="js/app.js?v=1795947571"></script>
+<script src="js/plan.js?v=1795988005"></script>
+<script src="js/views.js?v=1795988005"></script>
+<script src="js/ble.js?v=1795988005"></script>
+<script src="js/strava.js?v=1795988005"></script>
+<script src="js/bilanz.js?v=1795988005"></script>
+<script src="js/app.js?v=1795988005"></script>
 </body>
 </html>
