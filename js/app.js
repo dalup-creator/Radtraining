@@ -136,7 +136,9 @@ function renderHeader(){
   const rd = $('road'), dn = $('roadDone'), rider = $('rider');
   if(rd && rider && rd.getTotalLength){ const L = rd.getTotalLength(), pt = rd.getPointAtLength(L * frac);
     rider.setAttribute('transform', `translate(${pt.x.toFixed(1)} ${pt.y.toFixed(1)})`); dn.setAttribute('stroke-dasharray', `${(L * frac).toFixed(1)} ${L}`); }
-  $('seasonTxt').textContent = `Saison zu ${Math.round(frac * 100)} % gefahren · Ziel Frankfurt`;
+  $('seasonTxt').textContent = `Saison zu ${Math.round(frac * 100)} % geschafft`;
+  $('ptFill').style.width = (frac * 100).toFixed(1) + '%'; $('ptDot').style.left = (frac * 100).toFixed(1) + '%';
+  $('ptNow').textContent = `Woche ${Math.max(1, Math.min(WEEKS, weekOfDate(today())))} von ${WEEKS}`;
   $('impLine').innerHTML = svLine();
   $('hints').innerHTML = svHints().map(h => `<div class="banner"><span style="flex:1">${h.txt}</span><button class="linkbtn" data-hint="${h.id}:yes">${h.yes}</button>${h.no ? `<button class="linkbtn" style="color:var(--l2)" data-hint="${h.id}:no">${h.no}</button>` : ''}</div>`).join('');
   bindSv();
