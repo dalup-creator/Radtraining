@@ -132,6 +132,11 @@ function renderHeader(){
   $('wkg').textContent = de1(state.ftp / state.weight);
   $('prevW').disabled = w <= 1; $('nextW').disabled = w >= WEEKS;
   const b = $('banner'); b.hidden = !state.banner; b.textContent = state.banner;
+  const frac = Math.max(0, Math.min(1, (Date.now() - START.getTime()) / (RACE.getTime() - START.getTime())));
+  const rd = $('road'), dn = $('roadDone'), rider = $('rider');
+  if(rd && rider && rd.getTotalLength){ const L = rd.getTotalLength(), pt = rd.getPointAtLength(L * frac);
+    rider.setAttribute('transform', `translate(${pt.x.toFixed(1)} ${pt.y.toFixed(1)})`); dn.setAttribute('stroke-dasharray', `${(L * frac).toFixed(1)} ${L}`); }
+  $('seasonTxt').textContent = `Saison zu ${Math.round(frac * 100)} % gefahren · Ziel Frankfurt`;
   $('impLine').innerHTML = svLine();
   $('hints').innerHTML = svHints().map(h => `<div class="banner"><span style="flex:1">${h.txt}</span><button class="linkbtn" data-hint="${h.id}:yes">${h.yes}</button>${h.no ? `<button class="linkbtn" style="color:var(--l2)" data-hint="${h.id}:no">${h.no}</button>` : ''}</div>`).join('');
   bindSv();
@@ -228,6 +233,7 @@ function renderTraining(){
   const dist = ZONES.filter(z => zt[z.k]).map(z => `<span style="flex:${zt[z.k]};background:${zc(z)}"></span>`).join('');
   const legend = ZONES.filter(z => zt[z.k]).map(z => `<span><i style="background:${zc(z)}"></i>${z.name} ${fmtLen(zt[z.k])}</span>`).join('');
   const work = s.steps.filter(x => x.lo >= .76).reduce((a, x) => a + x.d, 0);
+  const hz = ZONES.filter(z => zt[z.k] && z.k !== 'z1').sort((a, b) => (b.k !== 'z2') - (a.k !== 'z2') || zt[b.k] - zt[a.k])[0] || ZONES[1];
   const tss = Math.round(s.steps.reduce((a, x) => { const p = (x.lo + Math.min(x.hi, 1.6)) / 2; return a + x.d * p * p; }, 0) / 36);
   const rows = displayRows(s.steps).map(r => {
     if(r.grp){ const hard = r.parts.reduce((m, p) => p.hi > m.hi ? p : m, r.parts[0]), easy = r.parts.reduce((m, p) => p.lo < m.lo ? p : m, r.parts[0]);
@@ -243,7 +249,7 @@ function renderTraining(){
   const waivedHint = s.waived ? `<div class="hint">Kein Test nötig: „${esc(s.waived.name)}“ am ${fmtD(isoToDate(s.waived.date))} mit 20 Min. Ø ${s.waived.p20} W zeigt deine FTP schon. <button class="linkbtn" id="forceTest">Trotzdem testen</button></div>` : '';
   const playIco = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>';
   html += `<div class="tgrid">
-    <div class="hero">${head}
+    <div class="hero" style="--hz:${zc(hz)}">${head}
       <div class="chart">${chartSVG(s.steps)}</div>
       <div class="dist">${dist}</div><div class="legend">${legend}</div>
       <div class="hstats"><div><small>Dauer</small><b class="num">${fmtLen(total(s.steps))}</b></div><div><small>Ab Tempo</small><b class="num">${fmtLen(work)}</b></div><div><small>Belastung</small><b class="num">${tss}</b></div></div>
@@ -342,7 +348,7 @@ function updateTimer(){
   $('tLabel').textContent = st.label;
   $('tWatts').innerHTML = `${range(st)}<small>W</small>`;
   $('tNote').textContent = `${z.name} · ${st.note}`;
-  $('tHero').style.setProperty('--zc', zc(z));
+  $('tHero').style.setProperty('--zc', zc(z)); $('timer').style.setProperty('--zc', zc(z));
   const ls = liveStatus(st);
   $('tLiveBox').className = 't-live ' + ls.cls;
   $('tLive').innerHTML = SENS.pm.status === 'on' && LIVE.pw3 != null ? `${LIVE.pw3}<small>W</small>` : '<span class="na">--</span>';
