@@ -52,7 +52,7 @@ a{color:var(--accent);text-decoration:none}
 .circ{width:36px;height:36px;border-radius:50%;background:var(--g1);display:grid;place-items:center;color:var(--accent)}
 .circ svg{width:18px;height:18px}
 .pillbtn{height:36px;padding:0 14px;border-radius:18px;background:var(--g1);color:var(--accent);font-size:15px;font-weight:600}
-.kpis{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:10px;margin-top:16px}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
 .kpi{background:var(--g1);border-radius:14px;padding:10px 14px}
 .kpi small{display:block;font-size:13px;color:var(--l2);font-weight:500}
 .kpi b{font-family:var(--fontD);font-size:26px;font-weight:700;letter-spacing:-.02em;line-height:1.2}
@@ -315,7 +315,7 @@ details summary{cursor:pointer}
   .t-grid{grid-template-columns:1fr}
 }
 @media (max-width:420px){
-  .kpis{grid-template-columns:1.35fr 1fr 1fr;gap:8px}
+  .kpis{gap:8px}
   .kpi{padding:8px 12px}
   .kpi b,.kv-row input{font-size:22px}
   .step{display:none}
@@ -367,7 +367,6 @@ details summary{cursor:pointer}
     <div class="seasonbar"><span id="seasonTxt"></span></div>
     <div class="kpis">
       <div class="kpi"><small><label for="ftpIn">FTP</label></small><div class="kv-row"><button class="step" id="ftpMinus" aria-label="FTP minus 1">−</button><input id="ftpIn" class="num" type="number" inputmode="numeric" min="60" max="500"><span class="u">W</span><button class="step" id="ftpPlus" aria-label="FTP plus 1">+</button></div></div>
-      <div class="kpi"><small>W/kg</small><b class="num" id="wkg"></b></div>
       <div class="kpi"><small>Rennen in</small><b class="num" id="countdown"></b></div>
     </div>
   </header>
@@ -435,10 +434,10 @@ details summary{cursor:pointer}
 
 <div id="dlg" hidden></div>
 
-<script src="js/plan.js?v=1795945483"></script>
-<script src="js/views.js?v=1795945483"></script>
-<script src="js/ble.js?v=1795945483"></script>
-<script src="js/strava.js?v=1795945483"></script>
-<script src="js/app.js?v=1795945483"></script>
+<script src="js/plan.js?v=1795945541"></script>
+<script src="js/views.js?v=1795945541"></script>
+<script src="js/ble.js?v=1795945541"></script>
+<script src="js/strava.js?v=1795945541"></script>
+<script src="js/app.js?v=1795945541"></script>
 </body>
 </html>

@@ -129,7 +129,6 @@ function renderHeader(){
   const days = Math.ceil((RACE - today()) / DAY);
   $('countdown').innerHTML = days > 0 ? `${days}<small>Tage</small>` : days === 0 ? 'Heute' : 'Vorbei';
   $('ftpIn').value = state.ftp;
-  $('wkg').textContent = de1(state.ftp / state.weight);
   $('prevW').disabled = w <= 1; $('nextW').disabled = w >= WEEKS;
   const b = $('banner'); b.hidden = !state.banner; b.textContent = state.banner;
   const frac = Math.max(0, Math.min(1, (Date.now() - START.getTime()) / (RACE.getTime() - START.getTime())));
