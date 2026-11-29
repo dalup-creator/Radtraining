@@ -244,7 +244,7 @@ function renderTraining(){
   }).join('');
   const sets = setsFor(w);
   const softOn = isSoft(w);
-  const kraft = s.strength && sets ? `<button class="row plain" id="toKraft"><span class="rt"><b>Danach: ${STRENGTH[s.strength].title.replace(' · ', ', ')}</b><span>${sets} Sätze, 15–20 Min.</span></span><span class="chev">›</span></button>` : '';
+  const kraft = s.strength && sets ? `<button class="row plain" id="toKraft"><span class="rt"><b>Danach: ${STRENGTH[s.strength].title.replace(' · ', ', ')}</b><span>${kraftStrava(w, s.strength) ? 'in Strava: ' + esc(kraftStrava(w, s.strength).name) : `${sets} Sätze, 15–20 Min.`}</span></span><span class="${kraftDone(w, s.strength) ? 'done' : 'chev'}">${kraftDone(w, s.strength) ? '✓' : '›'}</span></button>` : '';
   const outdoor = s.outdoor ? `<div class="card"><h3>Draußen: ${s.outdoor}</h3>
       <div class="kv num"><span><b>${W(.56)}–${W(.75)} W</b>Grundlage</span><span><b>${hrTxt(1)}</b>Puls</span>${s.climb ? `<span><b>${W(.85)}–${W(.90)} W</b>Feldberg</span>` : `<span><b>max. ${W(.88)} W</b>am Berg</span>`}<span><b>60–90 g</b>KH pro Stunde</span></div>
       <p class="muted small" style="margin:0">Bei Mistwetter die Indoor-Version mit dem Timer fahren.</p></div>` : '';
@@ -294,7 +294,7 @@ function bindTraining(){
 
 function render(){
   renderHeader();
-  ({training:renderTraining, kraft:renderKraft, plan:renderPlan, zonen:renderZonen, camp:renderCamp, rennen:renderRennen})[state.tab]();
+  ({training:renderTraining, bilanz:renderBilanz, kraft:renderKraft, plan:renderPlan, zonen:renderZonen, camp:renderCamp, rennen:renderRennen})[state.tab]();
 }
 function setFtp(v, src){
   v = Math.round(+v);

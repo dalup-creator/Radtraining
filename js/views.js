@@ -39,7 +39,10 @@ function renderKraft(){
       <a class="video" href="${yt(e.q)}" target="_blank" rel="noopener">${play}Video auf YouTube</a>
       <button class="ghostbtn ${exDone(i) ? 'on' : ''}" data-exdone="${i}" aria-pressed="${exDone(i)}">${exDone(i) ? '✓ Erledigt' : 'Erledigt abhaken'}</button>
     </article>`).join('');
-  $('view').innerHTML = `<div class="kraft-head"><div><h2 class="h2">${k.title}</h2><div class="muted">${k.day} · ${info}${sets ? `<span class="exprog num">${nDone}/${k.ex.length} erledigt${nDone === k.ex.length ? ' ✓' : ''}</span>` : ''}</div></div>
+  const ka = typeof kraftStrava === 'function' ? kraftStrava(state.week, state.kraft) : null;
+  const svK = ka ? `<div class="group"><div class="row plain"><span class="rt"><b>In Strava erledigt: ${esc(ka.name)}</b><span>${fmtDL(actDate(ka))} · ${fmtLen(ka.summary.moving_time)}${ka.avgHr ? ` · Ø Puls ${Math.round(ka.avgHr)}` : ''}</span></span><span class="done">✓</span></div></div>`
+    : (typeof svTok === 'function' && svTok() ? '<p class="muted small" style="margin:0 0 12px">Noch keine Krafteinheit in Strava für diese Woche. Zeichnest du sie mit der Polar als Krafttraining auf, erscheint sie hier automatisch, sonst einfach die Übungen abhaken.</p>' : '');
+  $('view').innerHTML = `${svK}<div class="kraft-head"><div><h2 class="h2">${k.title}</h2><div class="muted">${k.day} · ${info}${sets ? `<span class="exprog num">${nDone}/${k.ex.length} erledigt${nDone === k.ex.length ? ' ✓' : ''}</span>` : ''}</div></div>
     <div class="seg"><button data-k="A" aria-pressed="${state.kraft === 'A'}">A · Dienstag</button><button data-k="B" aria-pressed="${state.kraft === 'B'}">B · Donnerstag</button></div></div>
     <p class="muted" style="margin:10px 0 16px">Ausrüstung: Widerstandsbänder, Yogamatte, Yogablock, optional Kurzhanteln (1, 1,5 und 2 kg). Steigern: erst mehr Wiederholungen, dann stärkeres Band oder langsameres Tempo. Die ersten zwei Wochen nur 2 Sätze. Beide Tage sind Ganzkörper, damit jede Muskelgruppe zweimal pro Woche drankommt. In der Rennsimulation (Woche 20, 21, 23) entfällt Kraft A.</p>
     ${mini}<div class="ex-grid">${cards}</div>`;

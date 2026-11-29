@@ -100,6 +100,7 @@ function indexActs(){
     const pool = cand.filter(a => !used.has(String(a.id)) && actStart(a) >= from && actStart(a) < to).sort((x, y) => Math.abs(end(x) - ref) - Math.abs(end(y) - ref));
     if(pool[0] && Math.abs(end(pool[0]) - ref) < 4 * DAY) put(k, pool[0]);
   });
+  if(typeof indexKraft === 'function') indexKraft();
 }
 const stravaMatch = (w, k) => SV.match[`${w}-${k}`] || null;
 

@@ -257,6 +257,21 @@ details summary{cursor:pointer}
 .t-fuel.on .ft span{color:var(--l1)}
 .t-fuel.on button{background:var(--lc);color:#1a1300}
 @keyframes lampglow{0%,100%{box-shadow:0 0 0 0 var(--lc),0 0 18px 2px var(--lc)}50%{box-shadow:0 0 0 6px transparent,0 0 34px 10px var(--lc)}}
+.kgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.kpi2{background:var(--g1);border-radius:14px;padding:12px 14px}
+.kpi2 small{display:block;font-size:13px;color:var(--l2)}
+.kpi2 b{font-family:var(--fontD);font-size:28px;font-weight:700;letter-spacing:-.02em}
+.kpi2 b small{display:inline;font-size:16px;color:var(--l2);font-weight:500}
+.kpi2 > span{display:block;font-size:13px;color:var(--l2)}
+.assess{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:8px;font-size:16px}
+.assess b{color:var(--l1)}
+.fig{min-height:200px;width:100%}
+.fig svg{display:block}
+.fig .g{stroke:var(--g3);stroke-width:1}
+.fig text{fill:var(--l2);font-size:12px;font-family:var(--font)}
+.fig text.cur{fill:var(--l1);font-weight:700}
+.fig text.lab{fill:var(--l1);font-weight:600}
+@media (max-width:700px){ .kgrid{grid-template-columns:1fr 1fr} nav.tabs button{font-size:9.5px} nav.tabs button svg{width:24px;height:24px} }
 /* Dialog */
 #dlg{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:30;display:flex;align-items:flex-end;justify-content:center;padding:16px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 #dlg[hidden]{display:none}
@@ -430,6 +445,7 @@ details summary{cursor:pointer}
     <button role="tab" data-tab="kraft" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3.5 9.5v5M7 7v10M17 7v10M20.5 9.5v5M7 12h10"/></svg>Kraft</button>
     <button role="tab" data-tab="plan" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8.5 3v4M15.5 3v4"/></svg>Plan</button>
     <button role="tab" data-tab="zonen" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 20v-5M10 20V10M15 20v-7M20 20V5"/></svg>Zonen</button>
+    <button role="tab" data-tab="bilanz" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19h16M6 15l4-5 4 3 5-7"/><circle cx="19" cy="6" r="1.3" fill="currentColor"/></svg>Bilanz</button>
     <button role="tab" data-tab="camp" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="9" r="3.2"/><path d="M12 2.5v1.5M12 14v1.5M5.5 9H4M20 9h-1.5M2.5 20.5c3-3 6.2-4.5 9.5-4.5s6.5 1.5 9.5 4.5"/></svg>Lager</button>
     <button role="tab" data-tab="rennen" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4M5 4h12l-2.5 4.5L17 13H5"/></svg>Renntag</button>
   </nav>
@@ -482,10 +498,11 @@ details summary{cursor:pointer}
 
 <div id="dlg" hidden></div>
 
-<script src="js/plan.js?v=1795947263"></script>
-<script src="js/views.js?v=1795947263"></script>
-<script src="js/ble.js?v=1795947263"></script>
-<script src="js/strava.js?v=1795947263"></script>
-<script src="js/app.js?v=1795947263"></script>
+<script src="js/plan.js?v=1795947571"></script>
+<script src="js/views.js?v=1795947571"></script>
+<script src="js/ble.js?v=1795947571"></script>
+<script src="js/strava.js?v=1795947571"></script>
+<script src="js/bilanz.js?v=1795947571"></script>
+<script src="js/app.js?v=1795947571"></script>
 </body>
 </html>
