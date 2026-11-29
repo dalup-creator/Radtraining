@@ -232,6 +232,23 @@ td.w{font-family:var(--fontD);font-size:18px;font-weight:700;white-space:nowrap;
 .rpe button[aria-pressed="true"]{background:var(--accent);color:#fff}
 #hints:empty{display:none}
 details summary{cursor:pointer}
+.lamp{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--g2);color:var(--l3);flex:none;transition:all .3s}
+.lamp svg{width:24px;height:24px}
+.lamp.mini{width:22px;height:22px;background:none;color:#ffd60a;display:inline-grid;vertical-align:-5px;margin-right:4px}
+.lamp.mini svg{width:18px;height:18px}
+.fuelsum{font-size:14px;color:var(--l2)}
+.t-fuel{display:flex;align-items:center;gap:12px;background:var(--g1);border-radius:16px;padding:10px 12px;transition:background .3s, box-shadow .3s}
+.t-fuel .ft{flex:1;line-height:1.25}
+.t-fuel .ft b{display:block;font-size:16px;font-weight:600}
+.t-fuel .ft span{font-size:13px;color:var(--l2)}
+.t-fuel button{height:40px;padding:0 14px;border-radius:12px;background:var(--g2);font-weight:600;font-size:15px}
+.t-fuel.on.drink{--lc:#64d2ff;background:rgba(100,210,255,.14);box-shadow:inset 0 0 0 1.5px rgba(100,210,255,.6)}
+.t-fuel.on.eat{--lc:#ffcc00;background:rgba(255,204,0,.14);box-shadow:inset 0 0 0 1.5px rgba(255,204,0,.6)}
+.t-fuel.on .lamp{background:var(--lc);color:#1a1300;animation:lampglow 1.2s ease-in-out infinite}
+.t-fuel.on .ft b{color:var(--lc);font-size:18px}
+.t-fuel.on .ft span{color:var(--l1)}
+.t-fuel.on button{background:var(--lc);color:#1a1300}
+@keyframes lampglow{0%,100%{box-shadow:0 0 0 0 var(--lc),0 0 18px 2px var(--lc)}50%{box-shadow:0 0 0 6px transparent,0 0 34px 10px var(--lc)}}
 /* Dialog */
 #dlg{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:30;display:flex;align-items:flex-end;justify-content:center;padding:16px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 #dlg[hidden]{display:none}
@@ -262,7 +279,7 @@ details summary{cursor:pointer}
 .t-live{display:flex;flex-direction:column;align-items:center;padding:10px 0 6px}
 .t-big{font-family:var(--fontD);font-weight:700;font-size:clamp(80px,24vw,170px);line-height:1;letter-spacing:-.04em;font-variant-numeric:tabular-nums;white-space:nowrap;transition:color .3s}
 .t-big small{font-size:.2em;color:var(--l2);margin-left:6px;font-weight:600;letter-spacing:0}
-.t-big .na{color:var(--g3)}
+.t-big .na{color:var(--g3);font-size:.5em}
 .t-livetxt{font-size:15px;font-weight:600;padding:4px 12px;border-radius:99px;background:var(--g2);color:var(--l2);min-height:28px}
 .t-live.ok .t-big{color:var(--ok)} .t-live.ok .t-livetxt{background:var(--okBg);color:var(--ok)}
 .t-live.low .t-big{color:#64b5ff} .t-live.low .t-livetxt{background:var(--blueBg);color:#64b5ff}
@@ -295,7 +312,7 @@ details summary{cursor:pointer}
 .t-extra{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .t-extra button{height:46px;border-radius:12px;background:var(--g1);color:var(--accent);font-size:16px;font-weight:600}
 .t-msg{color:var(--accent);font-size:14px;min-height:1.2em;text-align:center}
-.t-controls{display:grid;grid-template-columns:1fr 1.6fr 1fr;gap:10px;position:sticky;bottom:0;padding-top:8px}
+.t-controls{display:grid;grid-template-columns:1fr 1.6fr 1fr;gap:10px;position:sticky;bottom:calc(-12px - env(safe-area-inset-bottom));margin:0 -16px calc(-12px - env(safe-area-inset-bottom));padding:14px 16px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(to bottom, rgba(0,0,0,0), #000 22%)}
 .t-controls button{height:60px;border-radius:16px;background:var(--g1);font-size:17px;font-weight:600;white-space:nowrap}
 .t-controls .play{background:linear-gradient(180deg,#ff9440,#ff6a10);box-shadow:0 10px 30px -12px rgba(255,106,16,.9);color:#fff;font-size:19px}
 .t-done{display:none;background:var(--g1);border-radius:16px;padding:14px 16px;font-size:16px;flex-direction:column;gap:10px;box-shadow:inset 0 0 0 1.5px var(--ok)}
@@ -397,6 +414,7 @@ details summary{cursor:pointer}
     <span class="t-step num" id="tStep"></span>
   </div>
   <div class="sensbar tsens" id="sensTimer"></div>
+  <div class="t-fuel" id="tFuel"><span class="lamp" id="tLamp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg></span><div class="ft"><b id="tFuelT"></b><span id="tFuelS"></span></div><button id="tFuelOk" hidden>Erledigt</button></div>
   <div class="t-grid">
     <div class="t-main" id="tHero">
       <div class="t-labelrow"><i></i><span id="tLabel"></span></div>
@@ -434,10 +452,10 @@ details summary{cursor:pointer}
 
 <div id="dlg" hidden></div>
 
-<script src="js/plan.js?v=1795945811"></script>
-<script src="js/views.js?v=1795945811"></script>
-<script src="js/ble.js?v=1795945811"></script>
-<script src="js/strava.js?v=1795945811"></script>
-<script src="js/app.js?v=1795945811"></script>
+<script src="js/plan.js?v=1795946555"></script>
+<script src="js/views.js?v=1795946555"></script>
+<script src="js/ble.js?v=1795946555"></script>
+<script src="js/strava.js?v=1795946555"></script>
+<script src="js/app.js?v=1795946555"></script>
 </body>
 </html>

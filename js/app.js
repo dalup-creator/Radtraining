@@ -94,6 +94,7 @@ function goToday(){
   state.key = next;
   if(dow === 6 && isDone(w, 'lang') && sessions(w).some(x => x.bonus)) state.key = 'extra';
 }
+const BULB = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg>';
 const ICO = {
   pm:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M13.5 2L4 13.5h6.5L9.5 22 20 9.5h-6.5z"/></svg>',
   hr:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7.5-4.6-9.6-9.3C.9 8.3 3 4.5 6.7 4.5c2.1 0 3.6 1.2 4.3 2.5h2c.7-1.3 2.2-2.5 4.3-2.5 3.7 0 5.8 3.8 4.3 7.2C19.5 16.4 12 21 12 21z"/></svg>'
@@ -251,6 +252,7 @@ function renderTraining(){
     <div class="hero" style="--hz:${zc(hz)}">${head}
       <div class="chart">${chartSVG(s.steps)}</div>
       <div class="dist">${dist}</div><div class="legend">${legend}</div>
+      ${fuelSummary(s.steps) ? `<div class="fuelsum"><span class="lamp mini">${BULB}</span>Verpflegung: ${fuelSummary(s.steps)}. Die Lampe im Timer erinnert dich.</div>` : ''}
       <div class="hstats"><div><small>Dauer</small><b class="num">${fmtLen(total(s.steps))}</b></div><div><small>Ab Tempo</small><b class="num">${fmtLen(work)}</b></div><div><small>Belastung</small><b class="num">${tss}</b></div></div>
       <button class="bigbtn" id="startBtn">${playIco}${s.key === 'lang' ? 'Indoor-Version starten' : 'Training starten'}</button>
       ${waivedHint}
@@ -302,6 +304,72 @@ function setFtp(v, src){
   persist(); render();
 }
 
+/* ================= Verpflegung: Lampe für Essen und Trinken =================
+   Wie im Rennen: ab Minute 10 alle 15 Min. trinken, bei Einheiten ab 75 Min. ab Minute 20 alle 25 Min. essen
+   (je 20–30 g Kohlenhydrate, also 50–70 g pro Stunde), vor langen harten Blöcken noch einmal trinken bzw. ein Gel.
+   Erinnerungen liegen in Pausen und ruhigen Abschnitten, trinken notfalls auch in gleichmäßigen Blöcken, nie in kurzen harten Intervallen. */
+function fuelPlan(steps){
+  const starts = []; let tot = 0; steps.forEach(x => { starts.push(tot); tot += x.d; });
+  if(tot < 20 * 60) return [];
+  const easy = i => steps[i].hi <= .76 && steps[i].lo < .7;
+  const steady = i => !steps[i].grp && steps[i].d >= 180 && steps[i].hi <= .95;
+  const cdS = (() => { let i = steps.length; while(i > 0 && /^Ausfahren/.test(steps[i - 1].label)) i--; return i < steps.length ? starts[i] + 120 : tot - 240; })();
+  function place(t, allowSteady){
+    let best = null;
+    for(let i = 0; i < steps.length; i++){
+      if(!(easy(i) || (allowSteady && steady(i)))) continue;
+      const a = starts[i] + 20, b = Math.min(starts[i] + steps[i].d - 30, cdS);
+      if(b < a) continue;
+      const c = Math.min(Math.max(t, a), b);
+      if(c < t - 420 || c > t + 600) continue;
+      if(best === null || Math.abs(c - t) < Math.abs(best - t)) best = c;
+    }
+    return best;
+  }
+  const stepAt = t => { let i = 0; while(i < starts.length - 1 && t >= starts[i + 1]) i++; return i; };
+  const long = tot >= 90 * 60, ev = [], near = (t, d) => ev.some(e => Math.abs(e.at - t) < d);
+  if(long) for(let t = 1200; t < cdS; t += 1500){ const p = place(t, false); if(p !== null) ev.push({at:p, k:'eat'}); }
+  if(long){ const i = steps.findIndex((x, j) => j > 0 && !x.grp && x.lo >= .85 && x.d >= 1200);
+    if(i > 0){ const p = starts[i] - 75; if(p > 120 && easy(stepAt(p))){ for(let j = ev.length - 1; j >= 0; j--) if(Math.abs(ev[j].at - p) < 600) ev.splice(j, 1); ev.push({at:p, k:'gel', pre:steps[i].label}); } } }
+  for(let t = 600, guard = 0; t < cdS && guard < 60; guard++){
+    const hit = ev.filter(e => e.at <= t + 300 && e.at > t - 900).sort((a, b) => b.at - a.at)[0];
+    if(hit){ t = hit.at + 900; continue; }
+    let p = place(t, false); if(p === null) p = place(t, true);
+    if(p === null){ t += 300; continue; }
+    ev.push({at:p, k:'drink'}); t = p + 900;
+  }
+  ev.sort((a, b) => a.at - b.at);
+  const out = [];
+  for(const e of ev){ const l = out[out.length - 1];
+    if(l && e.at - l.at < 240){ l.ks.add(e.k); if(e.pre){ l.pre = e.pre; l.at = Math.max(l.at, e.at); } continue; }
+    out.push({at:e.at, ks:new Set([e.k]), pre:e.pre || ''}); }
+  return out.map(e => {
+    const eat = e.ks.has('eat') || e.ks.has('gel');
+    const t = e.ks.has('gel') ? `Vor „${e.pre}“: Gel und trinken` : e.pre ? `Vor „${e.pre}“: noch trinken` : eat ? 'Essen und trinken' : 'Trinken';
+    const d = e.ks.has('gel') ? 'Jetzt, nicht erst im Anstieg. Dazu ein paar Schlucke.' : eat ? '20–30 g Kohlenhydrate: ½ Riegel, ein Gel oder eine Banane, dazu ein paar Schlucke.' : 'Ein paar kräftige Schlucke, etwa 150–200 ml.';
+    return {at:Math.round(e.at), eat, t, d};
+  });
+}
+function fuelSummary(steps){ const f = fuelPlan(steps); if(!f.length) return ''; const e = f.filter(x => x.eat).length, d = f.length - e;
+  return [d ? `${d}× trinken` : '', e ? `${e}× essen und trinken` : ''].filter(Boolean).join(', '); }
+function updateFuel(e){
+  const f = T.fuel || [], ack = T.fuelAck;
+  const on = f.find(x => e >= x.at && e < x.at + 120 && !ack.has(x.at));
+  const box = $('tFuel');
+  if(on){
+    box.className = 't-fuel on ' + (on.eat ? 'eat' : 'drink');
+    $('tFuelT').textContent = on.t; $('tFuelS').textContent = on.d; $('tFuelOk').hidden = false;
+    if(T.fuelLit !== on.at && T.running){ T.fuelLit = on.at; beep(523, .18); setTimeout(() => beep(784, .25), 220); }
+  } else {
+    const nx = f.find(x => x.at > e && !ack.has(x.at));
+    box.className = 't-fuel';
+    $('tFuelT').textContent = nx ? `${nx.eat ? 'Essen' : 'Trinken'} in ${fmt(nx.at - e)}` : f.length ? 'Verpflegung für heute erledigt' : 'Kurze Einheit: Wasser griffbereit';
+    $('tFuelS').textContent = nx ? 'Die Lampe geht an, wenn es so weit ist.' : '';
+    $('tFuelOk').hidden = true;
+  }
+}
+$('tFuelOk').onclick = () => { const e = elapsed(), on = (T.fuel || []).find(x => e >= x.at && e < x.at + 120); if(on) T.fuelAck.add(on.at); updateTimer(); };
+
 /* ================= Timer mit Live-Werten ================= */
 const T = {steps:[], starts:[], total:0, addMin:0, addInt:0, test:false, acc:0, t0:0, running:false, iv:null, lastSec:-1, lastIdx:-1, ctx:null, done:false,
   rec:[], recSec:-1, stepIdx:-1, stepSum:0, stepN:0, sumP:0, nP:0, sumH:0, nH:0};
@@ -309,6 +377,7 @@ function openTimer(){
   const s = currentSession();
   T.steps = s.steps.map(x => Object.assign({}, x)); T.test = !!s.test; T.addMin = 0; T.addInt = 0; restart();
   T.acc = 0; T.running = false; T.lastSec = -1; T.lastIdx = -1; T.done = false;
+  T.fuelAck = new Set(); T.fuelLit = null; T.fuel = fuelPlan(T.steps);
   T.rec = []; T.recSec = -1; T.stepIdx = -1; T.stepSum = 0; T.stepN = 0; T.sumP = 0; T.nP = 0; T.sumH = 0; T.nH = 0;
   $('tTitle').textContent = `${s.title} · Woche ${state.week}`;
   $('tDone').classList.remove('show');
@@ -367,6 +436,7 @@ function updateTimer(){
   $('tElapsed').textContent = `${fmt(e)} / ${fmt(T.total)}`;
   const nx = T.steps[i + 1];
   $('tNext').innerHTML = nx ? `<span class="muted">Danach</span> &nbsp;<b>${nx.label}</b> · <span class="num">${fmtStep(nx.d)} · ${range(nx)} W</span>` : '<span class="muted">Danach</span> &nbsp;<b>Fertig</b>';
+  updateFuel(e);
   const cur = $('cursor'); if(cur){ const x = e / T.total * 1000; cur.setAttribute('x1', x); cur.setAttribute('x2', x); }
   $('tPlay').textContent = T.running ? 'Pause' : (e > 0 && e < T.total ? 'Weiter' : 'Start');
   if(T.running){
@@ -393,7 +463,7 @@ function showDone(){
   $('tDone').classList.add('show');
 }
 /* Während des Trainings verlängern */
-function restart(){ T.starts = []; let a = 0; T.steps.forEach(x => { T.starts.push(a); a += x.d; }); T.total = a; }
+function restart(){ T.starts = []; let a = 0; T.steps.forEach(x => { T.starts.push(a); a += x.d; }); T.total = a; T.fuel = fuelPlan(T.steps); }
 const NOWORK = /^(Einfahren|Vorbereiten|Ausfahren|Pause|Erholen|Grundlage|Verlängerung|locker|Abfahrt)/;
 const isCD = x => /^Ausfahren/.test(x.label);
 const cdStart = () => { let i = T.steps.length; while(i > 0 && isCD(T.steps[i - 1])) i--; return i; };
