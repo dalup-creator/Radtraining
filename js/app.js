@@ -1,8 +1,8 @@
 /* ================= Speicher und Stand ================= */
 const DEFAULT_FTP = 228;
 function fillST(s){
-  s = Object.assign({v:1, ftp:null, ftpLog:[], done:{}, soft:{}, force:{}, waive:{}, ev:{}, rpe:{}, nov:{}, man:{}, dismiss:[]}, s || {});
-  ['done', 'soft', 'force', 'waive', 'ev', 'rpe', 'nov', 'man'].forEach(k => { s[k] = Object.assign({}, s[k] || {}); });
+  s = Object.assign({v:1, ftp:null, ftpLog:[], done:{}, soft:{}, force:{}, waive:{}, ev:{}, rpe:{}, nov:{}, man:{}, link:{}, dismiss:[]}, s || {});
+  ['done', 'soft', 'force', 'waive', 'ev', 'rpe', 'nov', 'man', 'link'].forEach(k => { s[k] = Object.assign({}, s[k] || {}); });
   s.ftpLog = Array.isArray(s.ftpLog) ? s.ftpLog.slice() : []; s.dismiss = Array.isArray(s.dismiss) ? s.dismiss.slice() : [];
   if(!s.ftpLog.length) s.ftpLog = [{date:'2026-11-10', ftp:228, src:'FTP-Test: 20 Min. Ø 240 W'}];
   delete s.savedAt;
@@ -15,7 +15,7 @@ function mergeST(a, b){
   return fillST({v:1, ftp:pick(a.ftp, b.ftp),
     ftpLog:Object.values(logs).sort((x, y) => x.date < y.date ? -1 : x.date > y.date ? 1 : 0),
     done:mergeMap(a.done, b.done), soft:mergeMap(a.soft, b.soft), force:mergeMap(a.force, b.force), waive:mergeMap(a.waive, b.waive),
-    ev:mergeMap(a.ev, b.ev), rpe:mergeMap(a.rpe, b.rpe), nov:mergeMap(a.nov, b.nov), man:mergeMap(a.man, b.man),
+    ev:mergeMap(a.ev, b.ev), rpe:mergeMap(a.rpe, b.rpe), nov:mergeMap(a.nov, b.nov), man:mergeMap(a.man, b.man), link:mergeMap(a.link, b.link),
     dismiss:[...new Set([...(a.dismiss || []), ...(b.dismiss || [])])]});
 }
 let ST = fillST(store.get('st1', null));
@@ -30,8 +30,8 @@ const W = p => Math.round(p * state.ftp);
 const range = s => s.hi >= 2 ? `über ${W(s.lo)}` : `${W(s.lo)}–${W(s.hi)}`;
 const isSoft = w => !!flagVal('soft', String(w));
 const isDoneManual = (w, k) => !!flagVal('done', `${w}-${k}`);
-const isStrava = (w, k) => !!SV.match[`${w}-${k}`] || (!svTok() && IMP.matched.includes(`${w}-${k}`));
-const isDone = (w, k) => isDoneManual(w, k) || isStrava(w, k);
+const isStrava = (w, k) => !!SV.match[`${w}-${k}`];
+const isDone = (w, k) => isDoneManual(w, k);
 function fmt(sec){ sec = Math.max(0, Math.round(sec)); const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
   return h ? `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}` : `${m}:${String(s).padStart(2,'0')}`; }
 function fmtLen(sec){ const m = Math.round(sec / 60); return m >= 60 ? `${Math.floor(m/60)}:${String(m%60).padStart(2,'0')} h` : `${m} Min.`; }
@@ -257,7 +257,11 @@ function renderTraining(){
     </div>
     <div class="col">
       <div class="group">
-        <button class="row plain" id="doneBtn" ${isStrava(w, s.key) ? 'disabled' : ''}><span class="rt"><b>${isStrava(w, s.key) ? 'In Strava gefunden' : 'Als erledigt markieren'}</b></span><span class="${isDone(w, s.key) ? 'done' : 'chev'}">${isDone(w, s.key) ? '✓' : '○'}</span></button>
+        <button class="row plain" id="doneBtn"><span class="rt"><b>${isDone(w, s.key) ? 'Erledigt' : 'Als erledigt markieren'}</b>${isDone(w, s.key) ? '<span>Antippen nimmt den Haken zurück</span>' : ''}</span><span class="${isDone(w, s.key) ? 'done' : 'chev'}">${isDone(w, s.key) ? '✓' : '○'}</span></button>
+        ${svTok() && SV.acts.length ? (() => { const a = stravaMatch(w, s.key), none = ST.link[`${w}-${s.key}`] && ST.link[`${w}-${s.key}`].v === 'none';
+          if(a) return `<button class="row plain" id="pickRide"><span class="rt"><b>Strava: ${esc(a.name)}</b><span>${fmtDL(actDate(a))} · ${fmtLen(a.summary.moving_time)} · andere Fahrt wählen</span></span><span class="chev">›</span></button>`;
+          if(isDone(w, s.key)) return `<button class="row plain" id="pickRide"><span class="rt"><b>${none ? 'Ohne Strava-Fahrt' : 'Noch keine Fahrt in Strava'}</b><span>Fahrt zuordnen</span></span><span class="chev">›</span></button>`;
+          return weekRides(w).length ? `<button class="row plain" id="pickRide"><span class="rt"><b>Strava-Fahrt zuordnen</b><span>Schon gefahren? Fahrt wählen und abhaken</span></span><span class="chev">›</span></button>` : ''; })() : ''}
         <button class="row plain" id="softBtn"><span class="rt"><b style="${softOn ? 'color:var(--th)' : ''}">${softOn ? 'Wiedereinstieg ist an' : 'Krank gewesen? Woche sanft fahren'}</b></span><span class="chev">${softOn ? 'aus' : '›'}</span></button>
         ${kraft}
       </div>
@@ -271,7 +275,8 @@ function bindTraining(){
   const on = (id, fn) => { const x = $(id); if(x) x.onclick = fn; };
   document.querySelectorAll('.chip').forEach(c => c.onclick = () => { state.key = c.dataset.key; state.banner = ''; render(); });
   on('startBtn', openTimer);
-  on('doneBtn', () => { setFlag('done', `${state.week}-${state.key}`, !isDoneManual(state.week, state.key)); render(); });
+  on('doneBtn', () => { setFlag('done', `${state.week}-${state.key}`, !isDoneManual(state.week, state.key)); render(); if(SV.acts.length) evalScan(); });
+  on('pickRide', () => openRidePicker(state.week, state.key));
   on('softBtn', () => { setFlag('soft', state.week, !isSoft(state.week)); render(); });
   on('forceTest', () => { setFlag('force', state.week, true); render(); });
   on('toKraft', () => { state.kraft = currentSession().strength; state.tab = 'kraft'; render(); });

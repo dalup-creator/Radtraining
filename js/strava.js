@@ -79,44 +79,27 @@ const normName = s => String(s || '').toLowerCase().replace(/[^a-z0-9äöü]/g, 
 function nameFits(a, w, k){ let t = ''; try{ const s = k === 'di' ? tuesday(w) : k === 'do' ? thursday(w) : null; t = s ? s.title : ''; }catch(e){}
   const tt = normName(t).slice(0, 8); return !!tt && normName(a.name).includes(tt); }
 function indexActs(){
-  SV.match = {}; SV.week = {}; SV.lastRide = null; const lang = {}, cand = [], used = new Set();
+  SV.match = {}; SV.week = {}; SV.lastRide = null; const cand = [], used = new Set();
   for(const a of SV.acts){
     const d = actDate(a), w = weekOfDate(d), mv = (a.summary && a.summary.moving_time) || 0, ride = RIDE.has(a.sport_type);
     if(ride && mv >= 900 && (!SV.lastRide || d > SV.lastRide)) SV.lastRide = d;
-    if(w < 1 || w > WEEKS) continue;
-    const wk = SV.week[w] || (SV.week[w] = {ride:0, all:0, rides:0, n:0});
-    wk.all += mv; wk.n++; if(ride){ wk.ride += mv; wk.rides++; }
-    if(!ride || mv < 1200) continue;
-    a._win = false; cand.push(a);
+    if(w >= 1 && w <= WEEKS){ const wk = SV.week[w] || (SV.week[w] = {ride:0, all:0, rides:0, n:0}); wk.all += mv; wk.n++; if(ride){ wk.ride += mv; wk.rides++; } }
+    if(ride && mv >= 1200) cand.push(a);
   }
   const put = (k, a) => { SV.match[k] = a; used.add(String(a.id)); };
-  Object.keys(ST.done || {}).map(k => ({k, m:/^(\d+)-(di|do|lang|rennen|extra)$/.exec(k), e:ST.done[k]}))
-    .filter(x => x.m && x.e && x.e.v && x.e.t > 1e12).sort((x, y) => x.e.t - y.e.t)
-    .forEach(({k, m, e}) => {
-      const w = +m[1], td = new Date(e.t), d0 = new Date(td.getFullYear(), td.getMonth(), td.getDate()), d1 = addDays(d0, -1);
-      const c = cand.filter(a => !used.has(String(a.id)) && weekOfDate(actDate(a)) === w && actStart(a) <= e.t && (sameDay(actDate(a), d0) || sameDay(actDate(a), d1)))
-        .sort((x, y) => actStart(y) - actStart(x))[0];
-      if(c) put(k, c);
-    });
-  for(const a of cand){
-    if(used.has(String(a.id))) continue;
-    const d = actDate(a), w = weekOfDate(d);
-    for(const k of ['do', 'di']){ if(SV.match[`${w}-${k}`] || d <= sessDate(w, k) || !nameFits(a, w, k)) continue; put(`${w}-${k}`, a); break; }
-  }
-  for(const a of cand){
-    if(used.has(String(a.id))) continue;
-    const d = actDate(a), w = weekOfDate(d), id = `${w}-${matchKey(d, w)}`;
-    if(id.endsWith('-lang')) (lang[w] || (lang[w] = [])).push(a);
-    const cur = SV.match[id];
-    if(cur && used.has(String(cur.id)) && !cur._win) continue;
-    if(!cur || a.summary.moving_time > cur.summary.moving_time){ a._win = true; SV.match[id] = a; }
-  }
-  for(const w in lang){
-    if(lang[w].length < 2 || bonusSkip(+w)) continue;
-    const best = SV.match[`${w}-lang`];
-    const sat = lang[w].filter(a => a !== best && actDate(a).getDay() === 6).sort((x, y) => y.summary.moving_time - x.summary.moving_time)[0];
-    if(sat) SV.match[`${w}-extra`] = sat;
-  }
+  const links = ST.link || {};
+  const done = Object.keys(ST.done || {}).map(k => ({k, m:/^(\d+)-(di|do|lang|rennen|extra)$/.exec(k), e:ST.done[k]})).filter(x => x.m && x.e && x.e.v);
+  /* Nur abgehakte Einheiten bekommen eine Fahrt. 1) selbst gewählte Fahrt */
+  done.forEach(({k}) => { const l = links[k] && links[k].v; if(!l) return; const a = cand.find(x => String(x.id) === String(l) && !used.has(String(x.id))); if(a) put(k, a); });
+  /* 2) sonst die Fahrt, deren Ende am nächsten am Haken liegt (gleiche Woche, ±1 Tag Rand) */
+  const end = a => actStart(a) + ((a.summary && (a.summary.elapsed_time || a.summary.moving_time)) || 0) * 1000;
+  done.sort((x, y) => (x.e.t || 0) - (y.e.t || 0)).forEach(({k, m, e}) => {
+    if(SV.match[k] || (links[k] && links[k].v === 'none')) return;
+    const w = +m[1], from = addDays(weekStart(w), -1).getTime(), to = addDays(weekStart(w), 8).getTime();
+    const ref = e.t > 1e12 ? e.t : sessDate(w, m[2]).getTime() + 12 * 3600000;
+    const pool = cand.filter(a => !used.has(String(a.id)) && actStart(a) >= from && actStart(a) < to).sort((x, y) => Math.abs(end(x) - ref) - Math.abs(end(y) - ref));
+    if(pool[0] && Math.abs(end(pool[0]) - ref) < 4 * DAY) put(k, pool[0]);
+  });
 }
 const stravaMatch = (w, k) => SV.match[`${w}-${k}`] || null;
 
@@ -231,6 +214,8 @@ function evalTests(){
 async function evalScan(){
   if(SV.evalBusy) return;
   SV.evalBusy = true; let changed = false;
+  const owner = {}; for(const k in SV.match) owner[String(SV.match[k].id)] = k;
+  for(const id of Object.keys(ST.ev)){ const v = ST.ev[id].v; if(v && v.act && owner[v.act] && owner[v.act] !== id){ delete ST.ev[id]; changed = true; } }
   const ids = Object.keys(SV.match).map(id => { const [w, k] = id.split('-'); return {id, w:+w, k}; }).sort((a, b) => sk(a.w, a.k) - sk(b.w, b.k));
   for(const {id, w, k} of ids){
     const a = SV.match[id], old = ST.ev[id] && ST.ev[id].v;
@@ -329,4 +314,30 @@ function openStravaSetup(){
     if(!/^\d+$/.test(id) || secret.length < 20){ $('svMsg').textContent = 'Bitte Client-ID (nur Ziffern) und das vollständige Client-Secret eintragen.'; return; }
     store.set(SVK.cfg, {id, secret}); svAuthorize();
   };
+}
+
+/* ---------- Fahrt einer Einheit von Hand zuordnen ---------- */
+function weekRides(w){
+  const from = addDays(weekStart(w), -1).getTime(), to = addDays(weekStart(w), 8).getTime();
+  return SV.acts.filter(a => RIDE.has(a.sport_type) && a.summary.moving_time >= 1200 && actStart(a) >= from && actStart(a) < to).sort((x, y) => actStart(x) - actStart(y));
+}
+function openRidePicker(w, k){
+  const id = `${w}-${k}`, cur = stravaMatch(w, k), owner = {};
+  for(const key in SV.match) owner[String(SV.match[key].id)] = key;
+  const KN = {di:'Dienstag', do:'Donnerstag', lang:'Lange Ausfahrt', rennen:'Rennen', extra:'Bonus'};
+  const list = weekRides(w).map(a => { const o = owner[String(a.id)], other = o && o !== id ? ` · gehört zu ${KN[o.split('-')[1]] || o}` : '';
+    return `<button class="row plain" data-pick="${esc(a.id)}"><span class="rt"><b>${esc(a.name)}</b><span>${fmtDL(actDate(a))}, ${String(a.start_local).slice(11, 16)} Uhr · ${fmtLen(a.summary.moving_time)}${a.avgW ? ` · Ø ${Math.round(a.avgW)} W` : ''}${other}</span></span><span class="${cur && String(cur.id) === String(a.id) ? 'done' : 'chev'}">${cur && String(cur.id) === String(a.id) ? '✓' : '○'}</span></button>`; }).join('');
+  $('dlg').innerHTML = `<div class="dlg-box"><h3>Welche Fahrt war das?</h3><p class="muted small" style="margin:0">Fahrten aus Strava in Woche ${w}. Wählst du eine, gilt die Einheit als erledigt.</p>
+    <div class="group">${list || '<div class="row plain"><span class="rt"><span>Keine Radfahrt über 20 Min. in dieser Woche.</span></span></div>'}
+      <button class="row plain" data-pick="none"><span class="rt"><b>Keine Strava-Fahrt</b><span>Erledigt, aber ohne Strava (z. B. draußen ohne Aufzeichnung)</span></span></button></div>
+    <div class="dlg-btns"><button class="ghostbtn" id="pickNo">Schließen</button></div></div>`;
+  $('dlg').hidden = false;
+  $('pickNo').onclick = () => { $('dlg').hidden = true; };
+  document.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => {
+    const v = b.dataset.pick;
+    for(const key in ST.link) if(key !== id && ST.link[key] && ST.link[key].v === v && v !== 'none') ST.link[key] = {v:null, t:Date.now()};
+    ST.link[id] = {v, t:Date.now()};
+    if(!isDoneManual(w, k)) ST.done[id] = {v:true, t:Date.now()};
+    persist(); indexActs(); $('dlg').hidden = true; render(); evalScan();
+  });
 }
