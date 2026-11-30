@@ -283,6 +283,7 @@ function svLine(){
 function bindSv(){
   const on = (id, fn) => { const x = $(id); if(x) x.onclick = fn; };
   on('svSetup', openStravaSetup);
+  on('haSetup', openHaSetup);
   on('svRefresh', () => { if(SV.status === 'needauth') svAuthorize(); else stravaLoad(); });
   document.querySelectorAll('[data-hint]').forEach(b => b.onclick = () => {
     const [id, ans] = b.dataset.hint.split(':');
@@ -339,6 +340,6 @@ function openRidePicker(w, k){
     for(const key in ST.link) if(key !== id && ST.link[key] && ST.link[key].v === v && v !== 'none') ST.link[key] = {v:null, t:Date.now()};
     ST.link[id] = {v, t:Date.now()};
     if(!isDoneManual(w, k)) ST.done[id] = {v:true, t:Date.now()};
-    persist(); indexActs(); $('dlg').hidden = true; render(); evalScan();
+    persist(); haPush(); indexActs(); $('dlg').hidden = true; render(); evalScan();
   });
 }

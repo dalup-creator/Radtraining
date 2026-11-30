@@ -22,7 +22,7 @@ let ST = fillST(store.get('st1', null));
 let IMP = Object.assign({matched:[], zones:null, weight:null, at:0}, store.get('imp1', {}));
 const ftpNow = () => ST.ftp && ST.ftp.v ? ST.ftp.v : DEFAULT_FTP;
 const flagVal = (map, k) => (ST[map][k] && ST[map][k].v) || null;
-function setFlag(map, k, v){ ST[map][String(k)] = {v, t:Date.now()}; if(map === 'done' && SV.acts.length) indexActs(); persist(); }
+function setFlag(map, k, v){ ST[map][String(k)] = {v, t:Date.now()}; if(map === 'done' && SV.acts.length) indexActs(); persist(); if(map === 'done') haPush(); }
 function persist(){ evVer++; store.set('st1', ST); }
 
 const state = {tab:'training', week:1, key:'di', ftp:ftpNow(), weight:IMP.weight || store.get('weight', 95), kraft:'A', banner:''};
@@ -139,7 +139,7 @@ function renderHeader(){
   $('seasonTxt').textContent = `Saison zu ${Math.round(frac * 100)} % geschafft`;
   $('ptFill').style.width = (frac * 100).toFixed(1) + '%'; $('ptDot').style.left = (frac * 100).toFixed(1) + '%';
   $('ptNow').textContent = `Woche ${Math.max(1, Math.min(WEEKS, weekOfDate(today())))} von ${WEEKS}`;
-  $('impLine').innerHTML = svLine();
+  $('impLine').innerHTML = svLine() + haLine();
   $('hints').innerHTML = svHints().map(h => `<div class="banner"><span style="flex:1">${h.txt}</span><button class="linkbtn" data-hint="${h.id}:yes">${h.yes}</button>${h.no ? `<button class="linkbtn" style="color:var(--l2)" data-hint="${h.id}:no">${h.no}</button>` : ''}</div>`).join('');
   bindSv();
   document.querySelectorAll('nav.tabs button').forEach(t => t.setAttribute('aria-selected', t.dataset.tab === state.tab));
