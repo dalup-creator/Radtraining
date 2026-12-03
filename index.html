@@ -157,10 +157,14 @@ main{display:flex;flex-direction:column;gap:24px}
 .chart text{fill:var(--l2);font-family:var(--font);font-size:12px}
 .chart .cursor{stroke:#fff;stroke-width:2.5}
 .chart .trace{fill:none;stroke:#fff;stroke-width:2.5;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.chart .trace.hr{stroke:#ff453a;stroke-width:2.2}
+.chart text.hrlab{fill:#ff6961;font-weight:600}
 .bigbtn{width:100%;height:54px;border-radius:14px;background:linear-gradient(180deg,#ff9440,#ff6a10);box-shadow:0 10px 30px -12px rgba(255,106,16,.9);color:#fff;font-size:17px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px}
 .bigbtn svg{width:18px;height:18px}
 .ghostbtn{width:100%;min-height:48px;border-radius:12px;background:var(--g2);font-weight:600;font-size:16px;margin-top:10px}
 .ghostbtn.on{color:var(--ok)} .ghostbtn.soft{color:var(--th)}
+.ghostbtn.skipbtn{background:transparent;box-shadow:inset 0 0 0 1px var(--g3);color:var(--l2);font-weight:500}
+.skipnote{box-shadow:inset 3px 0 0 var(--th)}
 .hint{padding:12px 14px;border-radius:12px;background:var(--g2);font-size:15px;margin-top:12px}
 .hint.warnline{margin-top:0;background:var(--g1);border-radius:14px}
 .hint.warnline b{color:var(--th)}
@@ -310,8 +314,13 @@ details summary{cursor:pointer}
 .t-main::before{content:"";position:absolute;left:0;top:0;right:0;height:4px;background:var(--zc)}
 .t-labelrow{display:flex;align-items:center;gap:8px;font-family:var(--fontD);font-size:22px;font-weight:700;letter-spacing:-.02em}
 .t-labelrow i{width:10px;height:10px;border-radius:50%;background:var(--zc);flex:none}
-.t-live{display:flex;flex-direction:column;align-items:center;padding:10px 0 6px}
-.t-big{font-family:var(--fontD);font-weight:700;font-size:clamp(80px,24vw,170px);line-height:1;letter-spacing:-.04em;font-variant-numeric:tabular-nums;white-space:nowrap;transition:color .3s}
+.t-live{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;padding:8px 0 6px}
+.t-livel{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0}
+.t-liver{text-align:right}
+.t-liver > small{display:block;font-size:13px;color:var(--l2)}
+.t-liver b{display:block;font-family:var(--fontD);font-size:clamp(28px,6vw,46px);font-weight:700;letter-spacing:-.02em;line-height:1.05;white-space:nowrap}
+.t-liver b small{font-size:.45em;color:var(--l2);margin-left:3px;font-weight:600}
+.t-big{font-family:var(--fontD);font-weight:700;font-size:clamp(72px,20vw,160px);line-height:1;letter-spacing:-.04em;font-variant-numeric:tabular-nums;white-space:nowrap;transition:color .3s}
 .t-big small{font-size:.2em;color:var(--l2);margin-left:6px;font-weight:600;letter-spacing:0}
 .t-big .na{color:var(--g3);font-size:.5em}
 .t-livetxt{font-size:15px;font-weight:600;padding:4px 12px;border-radius:99px;background:var(--g2);color:var(--l2);min-height:28px}
@@ -323,6 +332,8 @@ details summary{cursor:pointer}
 .t-sub small{display:block;font-size:13px;color:var(--l2)}
 .t-sub b{font-family:var(--fontD);font-size:clamp(30px,8.2vw,52px);font-weight:700;color:var(--l1);letter-spacing:-.03em;line-height:1.1;white-space:nowrap}
 .t-sub b small{display:inline;font-size:15px;color:var(--l2);margin-left:3px;font-weight:500;letter-spacing:0}
+.t-hrbox b{color:#ff6961;font-size:clamp(40px,11vw,72px)}
+.t-hrbox b.na{color:var(--g3)}
 .tsens{display:flex;gap:8px;flex-wrap:wrap}
 .tpill{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border-radius:17px;background:var(--g1);font-size:15px;font-weight:600}
 .tpill svg{width:15px;height:15px}
@@ -352,6 +363,10 @@ details summary{cursor:pointer}
 .t-done{display:none;background:var(--g1);border-radius:16px;padding:14px 16px;font-size:16px;flex-direction:column;gap:10px;box-shadow:inset 0 0 0 1.5px var(--ok)}
 .t-done.show{display:flex}
 .t-done .textbtn{height:44px;border-radius:12px;background:var(--g2);font-weight:600;padding:0 14px}
+.fb{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.fb h4{margin:10px 0 0;font-size:13px;letter-spacing:.05em;text-transform:uppercase;color:var(--l2);font-weight:600}
+.fb p{margin:2px 0}
+.fb tr.today td{background:var(--g2)}
 
 @media (min-width:900px){
   .wrap{padding-bottom:40px}
@@ -366,7 +381,9 @@ details summary{cursor:pointer}
   .t-grid{grid-template-columns:1fr}
 }
 @media (max-width:420px){
-  .t-big{font-size:clamp(64px,19vw,120px)}
+  .t-big{font-size:clamp(60px,17vw,110px)}
+  .t-liver b{font-size:26px}
+  .t-hrbox b{font-size:44px}
   .t-live{padding:2px 0 0}
   .t-main{gap:4px;padding:14px 16px}
   .t-labelrow{font-size:20px}
@@ -483,13 +500,13 @@ details summary{cursor:pointer}
   <div class="t-grid">
     <div class="t-main" id="tHero">
       <div class="t-labelrow"><i></i><span id="tLabel"></span></div>
-      <div class="t-live" id="tLiveBox"><div class="t-big" id="tLive">--</div><div class="t-livetxt" id="tLiveTxt"></div></div>
+      <div class="t-live" id="tLiveBox"><div class="t-livel"><div class="t-big" id="tLive">--</div><div class="t-livetxt" id="tLiveTxt"></div></div><div class="t-liver"><small>Ziel</small><b class="num" id="tWatts"></b></div></div>
       <div class="t-cadrow" id="tCadBox">
         <div><small>Trittfrequenz</small><div class="t-cadv num" id="tCadNow">--</div></div>
         <div class="t-cadr"><small>Ziel</small><b class="num" id="tCadTgt">–</b><span class="t-cadtxt" id="tCadTxt"></span></div>
       </div>
       <div class="t-sub">
-        <div><small>Ziel</small><b class="num" id="tWatts"></b></div>
+        <div class="t-hrbox"><small>Puls</small><b class="num" id="tHrBig">--</b></div>
         <div><small>Noch im Abschnitt</small><b class="num" id="tRemain">0:00</b></div>
       </div>
       <div class="t-bar"><span id="tBar"></span></div>
@@ -499,7 +516,7 @@ details summary{cursor:pointer}
       <div class="t-mini">
         <div><small>Ø Abschnitt</small><b class="num" id="tAvgStep">--</b></div>
         <div><small>Ø U/min</small><b class="num" id="tCad">--</b></div>
-        <div><small>Puls</small><b class="num" id="tHr">--</b></div>
+        <div><small>Ø Puls</small><b class="num" id="tHr">--</b></div>
         <div><small>Ø gesamt</small><b class="num" id="tAvgAll">--</b></div>
       </div>
       <div class="t-next" id="tNext"></div>
@@ -521,12 +538,12 @@ details summary{cursor:pointer}
 
 <div id="dlg" hidden></div>
 
-<script src="js/plan.js?v=1796054900"></script>
-<script src="js/views.js?v=1796054900"></script>
-<script src="js/ble.js?v=1796054900"></script>
-<script src="js/strava.js?v=1796054900"></script>
-<script src="js/ha.js?v=1796054900"></script>
-<script src="js/bilanz.js?v=1796054900"></script>
-<script src="js/app.js?v=1796054900"></script>
+<script src="js/plan.js?v=1796210000"></script>
+<script src="js/views.js?v=1796210000"></script>
+<script src="js/ble.js?v=1796210000"></script>
+<script src="js/strava.js?v=1796210000"></script>
+<script src="js/ha.js?v=1796210000"></script>
+<script src="js/bilanz.js?v=1796210000"></script>
+<script src="js/app.js?v=1796210000"></script>
 </body>
 </html>

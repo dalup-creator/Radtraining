@@ -1,8 +1,8 @@
 /* ================= Speicher und Stand ================= */
 const DEFAULT_FTP = 228;
 function fillST(s){
-  s = Object.assign({v:1, ftp:null, ftpLog:[], done:{}, soft:{}, force:{}, waive:{}, ev:{}, rpe:{}, nov:{}, man:{}, link:{}, dismiss:[]}, s || {});
-  ['done', 'soft', 'force', 'waive', 'ev', 'rpe', 'nov', 'man', 'link'].forEach(k => { s[k] = Object.assign({}, s[k] || {}); });
+  s = Object.assign({v:1, ftp:null, ftpLog:[], done:{}, soft:{}, force:{}, waive:{}, ev:{}, rpe:{}, nov:{}, man:{}, link:{}, skip:{}, xact:{}, dismiss:[]}, s || {});
+  ['done', 'soft', 'force', 'waive', 'ev', 'rpe', 'nov', 'man', 'link', 'skip', 'xact'].forEach(k => { s[k] = Object.assign({}, s[k] || {}); });
   s.ftpLog = Array.isArray(s.ftpLog) ? s.ftpLog.slice() : []; s.dismiss = Array.isArray(s.dismiss) ? s.dismiss.slice() : [];
   if(!s.ftpLog.length) s.ftpLog = [{date:'2026-11-10', ftp:228, src:'FTP-Test: 20 Min. Ø 240 W'}];
   delete s.savedAt;
@@ -15,7 +15,7 @@ function mergeST(a, b){
   return fillST({v:1, ftp:pick(a.ftp, b.ftp),
     ftpLog:Object.values(logs).sort((x, y) => x.date < y.date ? -1 : x.date > y.date ? 1 : 0),
     done:mergeMap(a.done, b.done), soft:mergeMap(a.soft, b.soft), force:mergeMap(a.force, b.force), waive:mergeMap(a.waive, b.waive),
-    ev:mergeMap(a.ev, b.ev), rpe:mergeMap(a.rpe, b.rpe), nov:mergeMap(a.nov, b.nov), man:mergeMap(a.man, b.man), link:mergeMap(a.link, b.link),
+    ev:mergeMap(a.ev, b.ev), rpe:mergeMap(a.rpe, b.rpe), nov:mergeMap(a.nov, b.nov), man:mergeMap(a.man, b.man), link:mergeMap(a.link, b.link), skip:mergeMap(a.skip, b.skip), xact:mergeMap(a.xact, b.xact),
     dismiss:[...new Set([...(a.dismiss || []), ...(b.dismiss || [])])]});
 }
 let ST = fillST(store.get('st1', null));
@@ -32,6 +32,7 @@ const isSoft = w => !!flagVal('soft', String(w));
 const isDoneManual = (w, k) => !!flagVal('done', `${w}-${k}`);
 const isStrava = (w, k) => !!SV.match[`${w}-${k}`];
 const isDone = (w, k) => isDoneManual(w, k);
+const isSkipped = (w, k) => !isDone(w, k) && !!flagVal('skip', `${w}-${k}`);
 function fmt(sec){ sec = Math.max(0, Math.round(sec)); const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
   return h ? `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}` : `${m}:${String(s).padStart(2,'0')}`; }
 function fmtLen(sec){ const m = Math.round(sec / 60); return m >= 60 ? `${Math.floor(m/60)}:${String(m%60).padStart(2,'0')} h` : `${m} Min.`; }
@@ -164,6 +165,7 @@ function chartSVG(steps, cursorSec){
   const mins = tot / 60, stepM = mins > 100 ? 20 : 10;
   for(let m = 0; m <= mins + .01; m += stepM){ const tx = m * 60 / tot * Wd; out += `<text x="${Math.min(Math.max(tx, 12), Wd - 14)}" y="${H - 6}" text-anchor="middle">${m}′</text>`; }
   if(cursorSec != null){
+    out += `<polyline id="traceHr" class="trace hr" points=""/><text class="hrlab" id="hrLab" x="6" y="${top + 12}"></text>`;
     out += `<polyline id="trace" class="trace" points=""/>`;
     out += `<line class="cursor" id="cursor" x1="${cursorSec/tot*Wd}" x2="${cursorSec/tot*Wd}" y1="0" y2="${H-bot}"/>`;
   }
@@ -209,7 +211,7 @@ function lvlCard(s, w){
   const vl = s.variant ? VARIANTS[s.fam].map(v => { const st = variantStats(v.id), off = !!flagVal('nov', v.id);
     return `<li><b>${v.name}</b>${v.id === s.variant.id ? ' · heute' : ''} <span class="muted small">${st.n ? `${st.n}× ausgewertet` : 'noch nicht gefahren'}</span>
       <button class="linkbtn small" data-nov="${v.id}">${off ? 'wieder einplanen' : 'seltener'}</button></li>`; }).join('') : '';
-  const locked = !!(ST.ev[`${w}-${s.key}`]), man = s.man || 0;
+  const locked = !!(ST.ev[`${w}-${s.key}`] && ST.ev[`${w}-${s.key}`].v), man = s.man || 0;
   return `<div class="card"><h3>Anpassung und Varianten</h3><p style="margin:0 0 10px">${txt}</p>
     <div class="manrow"><span>Heute selbst anpassen:</span><button data-man="-1" ${locked ? 'disabled' : ''} aria-label="eine Stufe weniger">−</button><b class="num">${man > 0 ? '+' : man < 0 ? '−' : '±'}${Math.abs(man)}</b><button data-man="1" ${locked ? 'disabled' : ''} aria-label="eine Stufe mehr">+</button>
     <span class="muted small">${locked ? 'Schon ausgewertet.' : `eine Stufe = ${what}`}</span></div>
@@ -221,8 +223,8 @@ function renderTraining(){
   const dayShort = {di:'Di', do:'Do', lang:w === 25 ? 'Fr' : 'Fr/So', rennen:'Sa', extra:'Sa'};
   const dayName = {di:'Dienstag', do:'Donnerstag', lang:w === 25 ? 'Freitag' : 'Freitag oder Sonntag', rennen:'Samstag', extra:'Samstag · freiwillig'};
   const chips = list.map(x => `<button class="chip${x.bonus ? ' opt' : ''}" data-key="${x.key}" aria-pressed="${x.key === s.key}">
-      <small>${dayShort[x.key]} ${fmtD(sessDate(w, x.key))}${isDone(w, x.key) ? ' · ✓' : ''}</small>${x.title.replace('Bonus · ', 'Bonus ')}</button>`).join('');
-  const doneTxt = isDone(w, s.key) ? ` · <span class="done">${isStrava(w, s.key) ? '✓ in Strava' : '✓ erledigt'}</span>` : '';
+      <small>${dayShort[x.key]} ${fmtD(sessDate(w, x.key))}${isDone(w, x.key) ? ' · ✓' : isSkipped(w, x.key) ? ' · ausgelassen' : ''}</small>${x.title.replace('Bonus · ', 'Bonus ')}</button>`).join('');
+  const doneTxt = isDone(w, s.key) ? ` · <span class="done">${isStrava(w, s.key) ? '✓ in Strava' : '✓ erledigt'}</span>` : isSkipped(w, s.key) ? ' · <span style="color:var(--th)">bewusst ausgelassen</span>' : '';
   const head = `<div class="eyebrow">${dayName[s.key]} · ${fmtDL(sessDate(w, s.key))}${doneTxt}</div><div><h2>${s.title}</h2><div class="sub">${s.summary}</div></div>${adaptLine(s, w)}`;
   let html = `<div class="chips">${chips}</div>`;
   if(s.bonus) html += `<div class="hint warnline"><b>Freiwillig.</b> Nur wenn du dich frisch fühlst: am besten am Samstag nach der langen Ausfahrt, nie am Tag vor Dienstag oder Donnerstag. Kein Krafttraining danach.</div>`;
@@ -256,7 +258,8 @@ function renderTraining(){
       <div class="dist">${dist}</div><div class="legend">${legend}</div>
       ${fuelSummary(s.steps) ? `<div class="fuelsum"><span class="lamp mini">${BULB}</span>Verpflegung: ${fuelSummary(s.steps)}. Die Lampe im Timer erinnert dich.</div>` : ''}
       <div class="hstats"><div><small>Dauer</small><b class="num">${fmtLen(total(s.steps))}</b></div><div><small>Ab Tempo</small><b class="num">${fmtLen(work)}</b></div><div><small>Belastung</small><b class="num">${tss}</b></div></div>
-      <button class="bigbtn" id="startBtn">${playIco}${s.key === 'lang' ? 'Indoor-Version starten' : 'Training starten'}</button>
+      ${isSkipped(w, s.key) ? `<div class="hint skipnote"><b>Bewusst ausgelassen.</b> Die Einheit zählt nicht als verpasst und wird nicht nachgeholt. <button class="linkbtn" id="skipBtn">Doch fahren</button></div>`
+        : `<button class="bigbtn" id="startBtn">${playIco}${s.key === 'lang' ? 'Indoor-Version starten' : 'Training starten'}</button>${isDone(w, s.key) ? '' : '<button class="ghostbtn skipbtn" id="skipBtn">Einheit bewusst auslassen</button>'}`}
       ${waivedHint}
     </div>
     <div class="col">
@@ -266,6 +269,7 @@ function renderTraining(){
           if(a) return `<button class="row plain" id="pickRide"><span class="rt"><b>Strava: ${esc(a.name)}</b><span>${fmtDL(actDate(a))} · ${fmtLen(a.summary.moving_time)} · andere Fahrt wählen</span></span><span class="chev">›</span></button>`;
           if(isDone(w, s.key)) return `<button class="row plain" id="pickRide"><span class="rt"><b>${none ? 'Ohne Strava-Fahrt' : 'Noch keine Fahrt in Strava'}</b><span>Fahrt zuordnen</span></span><span class="chev">›</span></button>`;
           return weekRides(w).length ? `<button class="row plain" id="pickRide"><span class="rt"><b>Strava-Fahrt zuordnen</b><span>Schon gefahren? Fahrt wählen und abhaken</span></span><span class="chev">›</span></button>` : ''; })() : ''}
+        ${isDone(w, s.key) || stravaMatch(w, s.key) || (ST.ev[`${w}-${s.key}`] && ST.ev[`${w}-${s.key}`].v) ? `<button class="row plain" id="resetBtn"><span class="rt"><b style="color:var(--th)">${T.resetAsk === `${w}-${s.key}` ? 'Wirklich zurücksetzen? Nochmal antippen' : 'Einheit zurücksetzen'}</b><span>Abgebrochen? Haken, Strava-Zuordnung und Auswertung löschen und später neu fahren</span></span><span class="chev">↺</span></button>` : ''}
         <button class="row plain" id="softBtn"><span class="rt"><b style="${softOn ? 'color:var(--th)' : ''}">${softOn ? 'Wiedereinstieg ist an' : 'Krank gewesen? Woche sanft fahren'}</b></span><span class="chev">${softOn ? 'aus' : '›'}</span></button>
         ${kraft}
       </div>
@@ -279,6 +283,10 @@ function bindTraining(){
   const on = (id, fn) => { const x = $(id); if(x) x.onclick = fn; };
   document.querySelectorAll('.chip').forEach(c => c.onclick = () => { state.key = c.dataset.key; state.banner = ''; render(); });
   on('startBtn', openTimer);
+  on('resetBtn', () => { const id = `${state.week}-${state.key}`;
+    if(T.resetAsk !== id){ T.resetAsk = id; render(); setTimeout(() => { if(T.resetAsk === id){ T.resetAsk = null; if(state.tab === 'training') render(); } }, 4000); return; }
+    T.resetAsk = null; resetSession(state.week, state.key); render(); });
+  on('skipBtn', () => { const id = `${state.week}-${state.key}`; setFlag('skip', id, !flagVal('skip', id)); render(); });
   on('doneBtn', () => { setFlag('done', `${state.week}-${state.key}`, !isDoneManual(state.week, state.key)); render(); if(SV.acts.length) evalScan(); });
   on('pickRide', () => openRidePicker(state.week, state.key));
   on('softBtn', () => { setFlag('soft', state.week, !isSoft(state.week)); render(); });
@@ -374,13 +382,14 @@ $('tFuelOk').onclick = () => { const e = elapsed(), on = (T.fuel || []).find(x =
 
 /* ================= Timer mit Live-Werten ================= */
 const T = {steps:[], starts:[], total:0, addMin:0, addInt:0, test:false, acc:0, t0:0, running:false, iv:null, lastSec:-1, lastIdx:-1, ctx:null, done:false,
-  rec:[], recSec:-1, stepIdx:-1, stepSum:0, stepN:0, sumP:0, nP:0, sumH:0, nH:0};
+  rec:[], hrRec:[], recSec:-1, stepIdx:-1, stepSum:0, stepN:0, sumP:0, nP:0, sumH:0, nH:0};
 function openTimer(){
   const s = currentSession();
+  T.sess = {w:state.week, key:s.key, title:s.title, fam:s.fam || null, man:s.man || 0, goal:s.goal || null, bonus:!!s.bonus, lang:s.key === 'lang'};
   T.steps = s.steps.map(x => Object.assign({}, x)); T.test = !!s.test; T.addMin = 0; T.addInt = 0; restart();
   T.acc = 0; T.running = false; T.lastSec = -1; T.lastIdx = -1; T.done = false;
   T.fuelAck = new Set(); T.fuelLit = null; T.fuel = fuelPlan(T.steps);
-  T.rec = []; T.recSec = -1; T.stepIdx = -1; T.stepSum = 0; T.stepN = 0; T.sumP = 0; T.nP = 0; T.sumH = 0; T.nH = 0;
+  T.rec = []; T.hrRec = []; T.recSec = -1; T.stepIdx = -1; T.stepSum = 0; T.stepN = 0; T.sumP = 0; T.nP = 0; T.sumH = 0; T.nH = 0;
   $('tTitle').textContent = `${s.title} · Woche ${state.week}`;
   $('tDone').classList.remove('show');
   $('timer').classList.add('open'); document.body.style.overflow = 'hidden';
@@ -399,8 +408,8 @@ function recordSample(e, i){
   T.recSec = sec;
   const pmOn = SENS.pm.status === 'on' && LIVE.pw3 != null;
   if(i !== T.stepIdx){ T.stepIdx = i; T.stepSum = 0; T.stepN = 0; T.stepCad = 0; T.stepCadN = 0; }
-  if(pmOn){ T.rec.push({e:sec, p:LIVE.pw3, i}); T.stepSum += LIVE.pw3; T.stepN++; T.sumP += LIVE.pw3; T.nP++; if(LIVE.cad > 0){ T.stepCad = (T.stepCad || 0) + LIVE.cad; T.stepCadN = (T.stepCadN || 0) + 1; } }
-  if(SENS.hr.status === 'on' && LIVE.hr){ T.sumH += LIVE.hr; T.nH++; }
+  if(pmOn){ T.rec.push({e:sec, p:LIVE.pw3, c:LIVE.cad || 0, i}); T.stepSum += LIVE.pw3; T.stepN++; T.sumP += LIVE.pw3; T.nP++; if(LIVE.cad > 0){ T.stepCad = (T.stepCad || 0) + LIVE.cad; T.stepCadN = (T.stepCadN || 0) + 1; } }
+  if(SENS.hr.status === 'on' && LIVE.hr){ T.sumH += LIVE.hr; T.nH++; T.hrRec.push({e:sec, h:LIVE.hr}); }
   if(sec % 3 === 0) drawTrace();
 }
 function drawTrace(){
@@ -408,6 +417,11 @@ function drawTrace(){
   const maxP = +svg.dataset.maxp, tot = +svg.dataset.tot, H = 200, top = 12, bot = 26;
   const pts = T.rec.map(r => `${(r.e / tot * 1000).toFixed(1)},${(top + (H - top - bot) * (1 - Math.min(r.p / state.ftp, maxP) / maxP)).toFixed(1)}`);
   pl.setAttribute('points', pts.join(' '));
+  /* Puls als rote Linie: eigene Skala, mindestens 90–180, wächst mit den gemessenen Werten */
+  const ph = $('traceHr'); if(!ph) return;
+  const hs = T.hrRec.map(r => r.h), lo = Math.min(90, ...hs) - 5, hi = Math.max(180, ...hs) + 5;
+  ph.setAttribute('points', T.hrRec.map(r => `${(r.e / tot * 1000).toFixed(1)},${(top + (H - top - bot) * (1 - (r.h - lo) / (hi - lo))).toFixed(1)}`).join(' '));
+  const lab = $('hrLab'); if(lab) lab.textContent = T.hrRec.length ? `Puls (${lo}–${hi})` : '';
 }
 /* Ziel-Trittfrequenz je Abschnitt: aus der Notiz des Plans, sonst ein Standardbereich */
 function cadTarget(st){
@@ -455,7 +469,9 @@ function updateTimer(){
   $('tCadBox').className = 't-cadrow ' + cs.cls;
   $('tCadNow').innerHTML = SENS.pm.status === 'on' && LIVE.cad != null ? `${LIVE.cad}<small>U/min</small>` : '--';
   $('tCadTgt').textContent = cs.tgt; $('tCadTxt').textContent = cs.txt; $('tCadTxt').hidden = !cs.txt;
-  $('tHr').textContent = SENS.hr.status === 'on' && LIVE.hr ? LIVE.hr : '--';
+  const hrOn = SENS.hr.status === 'on' && LIVE.hr, hb = $('tHrBig');
+  hb.innerHTML = hrOn ? `${LIVE.hr}<small>bpm</small>` : '--'; hb.classList.toggle('na', !hrOn);
+  $('tHr').textContent = T.nH ? Math.round(T.sumH / T.nH) : '--';
   $('tAvgAll').textContent = T.nP ? Math.round(T.sumP / T.nP) : '--';
   $('tRemain').textContent = fmt(Math.ceil(remain - 0.001));
   $('tBar').style.width = `${(1 - remain / st.d) * 100}%`;
@@ -486,8 +502,101 @@ function showDone(){
     if(r.length > 600){ const avg = r.reduce((a, x) => a + x.p, 0) / r.length, nf = Math.round(avg * .95);
       extra = `<div class="result num">Test: Ø ${Math.round(avg)} W → FTP ${nf} W</div><button class="textbtn" id="tTakeFtp">FTP auf ${nf} W setzen</button>`;
       setTimeout(() => { const b = $('tTakeFtp'); if(b) b.onclick = () => { setFtp(nf, `FTP-Test (Live-Watt): 20 Min. Ø ${Math.round(avg)} W`); b.textContent = '✓ übernommen'; b.disabled = true; }; }, 0); } }
-  $('tDoneTxt').innerHTML = esc(txt) + extra;
+  let fb = ''; try{ fb = liveFeedback(); }catch(e){ fb = ''; }
+  $('tDoneTxt').innerHTML = esc(txt) + extra + fb;
   $('tDone').classList.add('show');
+}
+/* ================= Einheit zurücksetzen (abgebrochen, später neu fahren) =================
+   Löscht Haken, Strava-Zuordnung, Auswertung und Gefühl dieser Einheit. Die bisher zugeordnete Fahrt
+   wird für die automatische Zuordnung gesperrt, damit beim nächsten Haken die neue Fahrt zählt.
+   Gelöscht wird über Einträge mit v:null und Zeitstempel, damit der Abgleich zwischen den Geräten mitzieht. */
+function resetSession(w, k){
+  const id = `${w}-${k}`, now = Date.now(), a = stravaMatch(w, k);
+  if(a) ST.xact[String(a.id)] = {v:true, t:now};
+  ST.done[id] = {v:false, t:now}; ST.link[id] = {v:null, t:now}; ST.ev[id] = {v:null, t:now}; ST.rpe[id] = {v:null, t:now}; ST.skip[id] = {v:false, t:now};
+  persist(); if(SV.acts.length) indexActs(); haPush();
+  if(typeof showToast === 'function') showToast('Einheit zurückgesetzt. Du kannst sie neu starten.');
+}
+/* ================= Rückmeldung direkt nach der Einheit ================= */
+/* Gleiche Intervall-Erkennung wie bei der Strava-Auswertung, nur mit den Live-Werten.
+   Vergleich mit früheren Einheiten über Watt pro Herzschlag im selben Bereich, Einordnung in Phase und Gesamtplan. */
+function liveStream(){
+  const N = Math.ceil(T.total) + 1, W = new Float32Array(N), H = new Float32Array(N), C = new Float32Array(N);
+  T.rec.forEach(r => { if(r.e < N){ W[r.e] = r.p; C[r.e] = r.c || 0; } });
+  (T.hrRec || []).forEach(r => { if(r.e < N) H[r.e] = r.h; });
+  return {T:N, W, H, C, hasHr:(T.hrRec || []).length > 60};
+}
+const zKey = u => zoneOf((u.lo + Math.min(u.hi, 1.9)) / 2).k;
+function zoneEff(units, k){
+  const l = (units || []).filter(u => u.len >= 120 && u.hrA && !u.sprint && zKey(u) === k);
+  const n = l.reduce((x, u) => x + u.len, 0); if(n < 300) return null;
+  const w = l.reduce((x, u) => x + u.w * u.len, 0) / n, h = l.reduce((x, u) => x + u.hrA * u.len, 0) / n;
+  return {w:Math.round(w), h:Math.round(h), ef:w / h, min:Math.round(n / 60)};
+}
+function phaseTally(w){
+  const ph = phaseOf(w); let done = 0, plan = 0, all = 0, allPlan = 0, skip = 0;
+  for(let x = 1; x <= w; x++) sessions(x).filter(s => !s.bonus && !s.race && !s.rest && !s.camp && (x < w || (KORD[s.key] || 0) <= (KORD[T.sess.key] || 0))).forEach(s => {
+    const d = isDone(x, s.key) || isStrava(x, s.key) || (x === T.sess.w && s.key === T.sess.key);
+    if(!d && isSkipped(x, s.key)){ if(x >= ph.from) skip++; return; }
+    allPlan++; if(d) all++; if(x >= ph.from){ plan++; if(d) done++; } });
+  return {ph, done, plan, all, allPlan, skip};
+}
+function liveFeedback(){
+  const S0 = T.sess; if(!S0 || T.nP < 300) return '';
+  const st = liveStream(), ftp = state.ftp, id = `${S0.w}-${S0.key}`;
+  const famUse = S0.fam || (T.steps.some(s => s.lo >= .86 && s.lo < 1.5) ? 'ss' : T.steps.some(s => s.lo >= .76 && s.lo < 1.5) ? 'ka' : null);
+  const units = famUse ? analyze(T.steps, famUse, st, ftp) : [];
+  const found = units.filter(u => u.len);
+  let html = '<div class="fb">';
+  /* 1) Heute */
+  if(found.length){
+    const prior = S0.fam ? evDecisions().filter(x => x.ev.fam === S0.fam && x.id !== id && x.d.ef).map(x => x.d.ef) : [];
+    const d = decide({units, ftp, fam:famUse, extra:units.extra || 0, man:S0.man}, null, prior);
+    const rows = units.map(u => { const ok = u.len && u.w >= (u.sprint ? .9 : .97) * u.lo * ftp;
+      return `<tr><td>${esc(u.label)}</td><td class="num r">${u.sprint ? 'über ' + Math.round(u.lo * ftp) : Math.round(u.lo * ftp) + '–' + Math.round(u.hi * ftp)}</td><td class="num r"><b>${u.len ? u.w : '–'}</b></td><td class="num r">${u.hrE || '–'}</td><td class="r">${!u.len ? '–' : ok ? '<span class="done">✓</span>' : '<span style="color:var(--th)">unter Ziel</span>'}</td></tr>`; }).join('');
+    const why = d.why.filter(t => !/^Dein Gefühl|selbst um/.test(t));
+    html += `<h4>Heute</h4><div class="evhead"><span class="pill" style="color:${({good:'var(--ok)', bad:'var(--th)', mid:'var(--warn)'})[d.cls] || 'var(--l2)'}">${S0.fam ? d.verdict : (d.cls === 'good' ? 'Sauber gefahren' : d.cls === 'mid' ? 'Ordentlich' : 'Heute zäh')}</span></div>
+      <ul class="why">${why.map(t => `<li>${t}</li>`).join('')}</ul>
+      <div class="scroll"><table><thead><tr><th>Abschnitt</th><th class="r">Ziel W</th><th class="r">Ist</th><th class="r">Puls Ende</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    if(S0.fam && d.delta) html += `<p class="small">Vorläufig: nächstes Mal ${FAMNAME[S0.fam]} ${d.delta > 0 ? '+' : '−'} ${LVLTXT[S0.fam]}. Endgültig entscheidet die Auswertung, sobald die Fahrt in Strava ist.</p>`;
+  } else if(S0.lang || !famUse){
+    /* Grundlage: Anteil im Zielbereich und Entkopplung (Watt pro Herzschlag 1. gegen 2. Hälfte) */
+    const rr = T.rec.filter(r => { const s = T.steps[r.i]; return s && s.label === 'Grundlage'; });
+    if(rr.length >= 600){
+      const s = T.steps[rr[0].i], inR = rr.filter(r => r.p >= s.lo * ftp - 3 && r.p <= s.hi * ftp + 3).length / rr.length;
+      const hm = new Map((T.hrRec || []).map(r => [r.e, r.h])), half = Math.floor(rr.length / 2);
+      const ef = l => { let w = 0, h = 0; l.forEach(r => { const x = hm.get(r.e); if(x){ w += r.p; h += x; } }); return h ? w / h : null; };
+      const e1 = ef(rr.slice(0, half)), e2 = ef(rr.slice(half));
+      html += `<h4>Heute</h4><ul class="why"><li>${Math.round(inR * 100)} % der Grundlage im Zielbereich (${Math.round(s.lo * ftp)}–${Math.round(s.hi * ftp)} W).</li>`;
+      if(e1 && e2){ const dec = Math.round((1 - e2 / e1) * 1000) / 10;
+        html += `<li>Entkopplung ${String(dec).replace('.', ',')} %: ${dec <= 5 ? 'Der Puls blieb bei gleicher Leistung stabil, deine Grundlage trägt diese Dauer gut.' : 'Der Puls ist in der zweiten Hälfte bei gleicher Leistung deutlich gestiegen. Für diese Dauer fehlt noch etwas Grundlage, oder Trinken, Wärme und Schlaf spielen mit.'}</li>`; }
+      html += '</ul>';
+    }
+  }
+  /* 2) Vergleich mit früheren Einheiten: Watt pro Herzschlag im selben Bereich */
+  const zk = found.length ? [...new Set(found.filter(u => u.len >= 120 && !u.sprint).map(zKey))].sort((x, y) => found.filter(u => zKey(u) === y).reduce((a, u) => a + u.len, 0) - found.filter(u => zKey(u) === x).reduce((a, u) => a + u.len, 0))[0] : null;
+  const now = zk ? zoneEff(found, zk) : null;
+  if(now){
+    const zn = ZONES.find(z => z.k === zk).name;
+    const hist = evDecisions().filter(x => x.id !== id).map(x => ({x, e:zoneEff(x.ev.units, zk)})).filter(o => o.e).slice(-4);
+    html += `<h4>Im Vergleich (${zn}-Abschnitte)</h4>`;
+    if(hist.length){
+      const med = median(hist.map(o => o.e.ef)), exp = Math.round(now.w / med), diff = now.h - exp;
+      const rows = hist.map(o => `<tr><td>Woche ${o.x.w} · ${esc(FAMNAME[o.x.ev.fam] || '')}</td><td class="num r">${o.e.w} W</td><td class="num r">${o.e.h}</td><td class="num r">${o.e.ef.toFixed(2).replace('.', ',')}</td></tr>`).join('');
+      html += `<div class="scroll"><table><thead><tr><th></th><th class="r">Ø Watt</th><th class="r">Ø Puls</th><th class="r">W pro Schlag</th></tr></thead><tbody>${rows}
+        <tr class="today"><td><b>Heute</b></td><td class="num r"><b>${now.w} W</b></td><td class="num r"><b>${now.h}</b></td><td class="num r"><b>${now.ef.toFixed(2).replace('.', ',')}</b></td></tr></tbody></table></div>`;
+      html += `<p class="small">${Math.abs(diff) < 5 ? `Dein Puls lag bei dieser Leistung im üblichen Bereich (erwartet etwa ${exp}).` : diff < 0 ? `Dein Puls lag ${-diff} Schläge unter dem, was du bei ${now.w} W sonst hattest. Das spricht für Fortschritt – oder für Müdigkeit, wenn es sich schwer angefühlt hat.` : `Dein Puls lag ${diff} Schläge über deinem üblichen Wert bei ${now.w} W. Oft sind das Wärme, wenig Schlaf, Stress oder ein beginnender Infekt, kein Formverlust.`} Eine einzelne Einheit schwankt, aussagekräftig ist der Trend über mehrere Wochen.</p>`;
+    } else html += `<p class="small muted">Noch keine früheren ausgewerteten Einheiten mit diesem Bereich. Heute: ${now.w} W bei Puls ${now.h}.</p>`;
+  }
+  /* 3) Einordnung in Phase und Gesamtplan */
+  const t = phaseTally(S0.w), ph = t.ph, days = Math.ceil((RACE - today()) / DAY), rec = RECOVERY.has(S0.w);
+  html += `<h4>Einordnung</h4><ul class="why">
+    <li>Woche ${S0.w} von ${WEEKS} · Phase ${ph.n} „${ph.name}“ (Woche ${S0.w - ph.from + 1} von ${ph.to - ph.from + 1}): ${ph.focus}.</li>
+    ${rec ? '<li>Entlastungswoche: Heute ging es ums Erhalten, nicht ums Steigern. Die Fitness aus den Vorwochen setzt sich jetzt fest.</li>' : ''}
+    ${S0.goal ? `<li>Ziel der Einheit: ${S0.goal.z}</li>` : ''}
+    <li>In dieser Phase ${t.done} von ${t.plan} Pflicht-Einheiten geschafft, im ganzen Plan ${t.all} von ${t.allPlan}${t.skip ? ` (${t.skip} bewusst ausgelassen, nicht mitgezählt)` : ''}.</li>
+    <li>${days > 0 ? `Noch ${days} Tage bis Eschborn–Frankfurt.` : 'Renntag erreicht.'}${ph.n < 5 ? ` Danach kommt „${PHASES[ph.n].name}“: ${PHASES[ph.n].focus}.` : ''}</li></ul>`;
+  return html + '</div>';
 }
 /* Während des Trainings verlängern */
 function restart(){ T.starts = []; let a = 0; T.steps.forEach(x => { T.starts.push(a); a += x.d; }); T.total = a; T.fuel = fuelPlan(T.steps); }
@@ -598,7 +707,7 @@ $('tPlay').onclick = () => {
   if(!T.ctx){ try{ T.ctx = new (window.AudioContext || window.webkitAudioContext)(); }catch(e){} }
   if(T.ctx && T.ctx.state === 'suspended') T.ctx.resume().catch(() => {});
   if(T.running){ T.acc += Date.now() - T.t0; T.running = false; }
-  else { if(elapsed() >= T.total){ T.acc = 0; T.done = false; $('tDone').classList.remove('show'); T.rec = []; T.sumP = T.nP = T.sumH = T.nH = 0; } T.t0 = Date.now(); T.running = true; T.lastIdx = idxAt(elapsed()); keepAwake(); }
+  else { if(elapsed() >= T.total){ T.acc = 0; T.done = false; $('tDone').classList.remove('show'); T.rec = []; T.hrRec = []; T.sumP = T.nP = T.sumH = T.nH = 0; } T.t0 = Date.now(); T.running = true; T.lastIdx = idxAt(elapsed()); keepAwake(); }
   updateTimer();
 };
 $('tFwd').onclick = () => { const i = idxAt(elapsed()); if(i < T.steps.length - 1) setElapsed(T.starts[i + 1]); };

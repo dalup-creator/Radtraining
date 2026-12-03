@@ -33,7 +33,7 @@ function bilanzData(){
   const weeks = [];
   let plan = 0, done = 0, kPlan = 0, kDone = 0, streak = 0, hours = 0;
   for(let w = 1; w <= WEEKS; w++){
-    const ss = w === 9 ? [] : sessions(w).filter(s => !s.bonus && !s.rest && !s.race && sessDate(w, s.key) <= t);
+    const ss = w === 9 ? [] : sessions(w).filter(s => !s.bonus && !s.rest && !s.race && sessDate(w, s.key) <= t && !isSkipped(w, s.key));
     const d = ss.filter(s => isDone(w, s.key)).length;
     const ks = w > cw ? [] : ['A', 'B'].filter(K => setsFor(w) && ((K === 'A' && tuesday(w).strength) || (K === 'B' && thursday(w).strength)) && sessDate(w, K === 'A' ? 'di' : 'do') <= t);
     const kd = ks.filter(K => kraftDone(w, K)).length;

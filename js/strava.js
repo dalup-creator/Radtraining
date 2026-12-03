@@ -87,7 +87,10 @@ function indexActs(){
     if(ride && mv >= 1200) cand.push(a);
   }
   const put = (k, a) => { SV.match[k] = a; used.add(String(a.id)); };
-  const links = ST.link || {};
+  const links = ST.link || {}, xact = ST.xact || {};
+  /* zurückgesetzte Fahrten nur noch per Hand zuordnen */
+  const manual = new Set(Object.values(links).map(l => l && l.v).filter(Boolean).map(String));
+  for(let i = cand.length - 1; i >= 0; i--){ const x = String(cand[i].id); if(xact[x] && xact[x].v && !manual.has(x)) cand.splice(i, 1); }
   const done = Object.keys(ST.done || {}).map(k => ({k, m:/^(\d+)-(di|do|lang|rennen|extra)$/.exec(k), e:ST.done[k]})).filter(x => x.m && x.e && x.e.v);
   /* Nur abgehakte Einheiten bekommen eine Fahrt. 1) selbst gewählte Fahrt */
   done.forEach(({k}) => { const l = links[k] && links[k].v; if(!l) return; const a = cand.find(x => String(x.id) === String(l) && !used.has(String(x.id))); if(a) put(k, a); });
@@ -339,6 +342,7 @@ function openRidePicker(w, k){
     const v = b.dataset.pick;
     for(const key in ST.link) if(key !== id && ST.link[key] && ST.link[key].v === v && v !== 'none') ST.link[key] = {v:null, t:Date.now()};
     ST.link[id] = {v, t:Date.now()};
+    if(v !== 'none' && ST.xact[v] && ST.xact[v].v) ST.xact[v] = {v:false, t:Date.now()};
     if(!isDoneManual(w, k)) ST.done[id] = {v:true, t:Date.now()};
     persist(); haPush(); indexActs(); $('dlg').hidden = true; render(); evalScan();
   });
