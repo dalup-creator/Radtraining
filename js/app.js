@@ -259,7 +259,8 @@ function renderTraining(){
       ${fuelSummary(s.steps) ? `<div class="fuelsum"><span class="lamp mini">${BULB}</span>Verpflegung: ${fuelSummary(s.steps)}. Die Lampe im Timer erinnert dich.</div>` : ''}
       <div class="hstats"><div><small>Dauer</small><b class="num">${fmtLen(total(s.steps))}</b></div><div><small>Ab Tempo</small><b class="num">${fmtLen(work)}</b></div><div><small>Belastung</small><b class="num">${tss}</b></div></div>
       ${isSkipped(w, s.key) ? `<div class="hint skipnote"><b>Bewusst ausgelassen.</b> Die Einheit zählt nicht als verpasst und wird nicht nachgeholt. <button class="linkbtn" id="skipBtn">Doch fahren</button></div>`
-        : `<button class="bigbtn" id="startBtn">${playIco}${s.key === 'lang' ? 'Indoor-Version starten' : 'Training starten'}</button>${isDone(w, s.key) ? '' : '<button class="ghostbtn skipbtn" id="skipBtn">Einheit bewusst auslassen</button>'}`}
+        : `<button class="bigbtn" id="startBtn">${playIco}${s.key === 'lang' ? 'Indoor-Version starten' : 'Training starten'}</button>
+           <button class="ghostbtn hrbtn" id="startHrBtn">Training ohne Wattmeter (nach Puls)</button>${isDone(w, s.key) ? '' : '<button class="ghostbtn skipbtn" id="skipBtn">Einheit bewusst auslassen</button>'}`}
       ${waivedHint}
     </div>
     <div class="col">
@@ -282,7 +283,8 @@ function renderTraining(){
 function bindTraining(){
   const on = (id, fn) => { const x = $(id); if(x) x.onclick = fn; };
   document.querySelectorAll('.chip').forEach(c => c.onclick = () => { state.key = c.dataset.key; state.banner = ''; render(); });
-  on('startBtn', openTimer);
+  on('startBtn', () => openTimer(false));
+  on('startHrBtn', () => openTimer(true));
   on('resetBtn', () => { const id = `${state.week}-${state.key}`;
     if(T.resetAsk !== id){ T.resetAsk = id; render(); setTimeout(() => { if(T.resetAsk === id){ T.resetAsk = null; if(state.tab === 'training') render(); } }, 4000); return; }
     T.resetAsk = null; resetSession(state.week, state.key); render(); });
@@ -383,14 +385,16 @@ $('tFuelOk').onclick = () => { const e = elapsed(), on = (T.fuel || []).find(x =
 /* ================= Timer mit Live-Werten ================= */
 const T = {steps:[], starts:[], total:0, addMin:0, addInt:0, test:false, acc:0, t0:0, running:false, iv:null, lastSec:-1, lastIdx:-1, ctx:null, done:false,
   rec:[], hrRec:[], recSec:-1, stepIdx:-1, stepSum:0, stepN:0, sumP:0, nP:0, sumH:0, nH:0};
-function openTimer(){
+function openTimer(hrMode){
   const s = currentSession();
+  T.hrMode = hrMode === true; T.hrOff = T.hrMode ? hrOffset() : 0; T.hrIn = 0; T.hrTot = 0; T.hrSecs = [];
+  $('timer').classList.toggle('hrmode', T.hrMode);
   T.sess = {w:state.week, key:s.key, title:s.title, fam:s.fam || null, man:s.man || 0, goal:s.goal || null, bonus:!!s.bonus, lang:s.key === 'lang'};
   T.steps = s.steps.map(x => Object.assign({}, x)); T.test = !!s.test; T.addMin = 0; T.addInt = 0; restart();
   T.acc = 0; T.running = false; T.lastSec = -1; T.lastIdx = -1; T.done = false;
   T.fuelAck = new Set(); T.fuelLit = null; T.fuel = fuelPlan(T.steps);
   T.rec = []; T.hrRec = []; T.recSec = -1; T.stepIdx = -1; T.stepSum = 0; T.stepN = 0; T.sumP = 0; T.nP = 0; T.sumH = 0; T.nH = 0;
-  $('tTitle').textContent = `${s.title} · Woche ${state.week}`;
+  $('tTitle').textContent = `${s.title} · Woche ${state.week}${T.hrMode ? ' · nach Puls' : ''}`;
   $('tDone').classList.remove('show');
   $('timer').classList.add('open'); document.body.style.overflow = 'hidden';
   $('tMsg').textContent = '';
@@ -409,7 +413,8 @@ function recordSample(e, i){
   const pmOn = SENS.pm.status === 'on' && LIVE.pw3 != null;
   if(i !== T.stepIdx){ T.stepIdx = i; T.stepSum = 0; T.stepN = 0; T.stepCad = 0; T.stepCadN = 0; }
   if(pmOn){ T.rec.push({e:sec, p:LIVE.pw3, c:LIVE.cad || 0, i}); T.stepSum += LIVE.pw3; T.stepN++; T.sumP += LIVE.pw3; T.nP++; if(LIVE.cad > 0){ T.stepCad = (T.stepCad || 0) + LIVE.cad; T.stepCadN = (T.stepCadN || 0) + 1; } }
-  if(SENS.hr.status === 'on' && LIVE.hr){ T.sumH += LIVE.hr; T.nH++; T.hrRec.push({e:sec, h:LIVE.hr}); }
+  if(SENS.hr.status === 'on' && LIVE.hr){ T.sumH += LIVE.hr; T.nH++; T.hrRec.push({e:sec, h:LIVE.hr});
+    if(T.hrMode){ const s = T.steps[i], hs = hrStatus(s, sec - T.starts[i], T.steps[i - 1]); if(hs.t && !hs.grace){ T.hrTot++; if(hs.cls === 'ok') T.hrIn++; T.hrSecs.push({i, h:LIVE.hr, ok:hs.cls === 'ok', e:sec}); } } }
   if(sec % 3 === 0) drawTrace();
 }
 function drawTrace(){
@@ -444,6 +449,39 @@ function cadStatus(st){
   if(c > t[1] + 1) return {cls:'high', tgt, txt:`${c - t[1]} U/min weniger`};
   return {cls:'ok', tgt, txt:'im Ziel'};
 }
+/* ================= Training ohne Wattmeter: nach Puls steuern =================
+   Grundmodell aus Davids Strava-Fahrten (Stand 3.12.2026, FTP 228 W):
+   Einfahren ~45 % FTP → ~97, lange Fahrt ~66 % → 118–133 (mit Drift), Kraftausdauer ~80 % → ~130,
+   Sweet Spot ~91 % → 133–146, FTP-Test ~107 % → 150–172. Daraus: Puls ≈ 60 + 90 × (Anteil FTP).
+   Die Höhe passt sich laufend an die ausgewerteten Intervalle an (Median der Abweichung, höchstens ±10). */
+const HRM = {a:60, b:90};
+function hrOffset(){
+  const d = [];
+  evDecisions().slice(-8).forEach(x => (x.ev.units || []).forEach(u => { if(u.len >= 180 && u.hrA && u.w && x.ev.ftp) d.push(u.hrA - (HRM.a + HRM.b * u.w / x.ev.ftp)); }));
+  return d.length >= 3 ? Math.max(-10, Math.min(10, Math.round(median(d)))) : 0;
+}
+const hrAt = p => Math.round(HRM.a + HRM.b * p + (T.hrOff || 0));
+/* Pulsziel eines Abschnitts. null = nach Gefühl (zu kurz oder zu hart, der Puls reagiert zu langsam) */
+function hrTarget(st, inStep){
+  if(st.d < 180 || st.lo >= 1.06) return null;
+  let lo = hrAt(st.lo) - 3, hi = hrAt(Math.min(st.hi, 1.2)) + 3;
+  if(st.d >= 1200) hi += Math.min(8, Math.floor((inStep || 0) / 600));   // Drift: auf langen Abschnitten darf der Puls langsam steigen
+  return [lo, hi];
+}
+const FEEL = {z1:'ganz locker, 2 von 10', z2:'locker, Unterhaltung möglich, 3–4 von 10', z3:'zügig, kurze Sätze, 5–6 von 10', ss:'fordernd, aber lange haltbar, 6–7 von 10',
+  th:'hart, nur noch einzelne Worte, 8 von 10', vo:'sehr hart, 9 von 10', an:'alles, was geht, 10 von 10'};
+function hrStatus(st, inStep, prev){
+  const t = hrTarget(st, inStep), h = SENS.hr.status === 'on' ? LIVE.hr : null, feel = FEEL[stepZone(st).k];
+  if(!t) return {cls:'', tgt:'Gefühl', txt:`nach Gefühl: ${feel}`, t:null};
+  const tgt = `${t[0]}–${t[1]}`;
+  if(!h) return {cls:'none', tgt, txt:'Pulsgurt oben verbinden', t};
+  const rising = prev && prev.lo < st.lo - .05 && inStep < 90, falling = prev && prev.lo > st.lo + .05 && inStep < 60;
+  if(rising && h < t[0]) return {cls:'', tgt, txt:'Puls steigt noch – nach Gefühl treten', t, grace:true};
+  if(falling && h > t[1]) return {cls:'', tgt, txt:'Puls sinkt noch – ruhig treten', t, grace:true};
+  if(h < t[0]) return {cls:'low', tgt, txt:`etwas mehr Druck (${t[0] - h} Schläge drunter)`, t};
+  if(h > t[1]) return {cls:'high', tgt, txt:`etwas rausnehmen (${h - t[1]} Schläge drüber)`, t};
+  return {cls:'ok', tgt, txt:'im Ziel', t};
+}
 function liveStatus(st){
   if(SENS.pm.status !== 'on' || LIVE.pw3 == null) return {cls:'none', txt:''};
   const lo = st.lo * state.ftp, hi = st.hi >= 2 ? Infinity : st.hi * state.ftp, p = LIVE.pw3;
@@ -459,10 +497,21 @@ function updateTimer(){
   $('tWatts').innerHTML = `${range(st)}<small>W</small>`;
   $('tNote').textContent = `${z.name} · ${st.note}`;
   $('tHero').style.setProperty('--zc', zc(z)); $('timer').style.setProperty('--zc', zc(z));
+  if(T.hrMode){
+    const hs = hrStatus(st, e - T.starts[i], T.steps[i - 1]), h = SENS.hr.status === 'on' ? LIVE.hr : null;
+    $('tLiveBox').className = 't-live ' + (hs.cls === 'none' ? 'none' : hs.cls);
+    $('tLive').innerHTML = h ? `${h}` : '<span class="na">--</span>';
+    $('tLiveTxt').textContent = hs.txt;
+    $('tWatts').innerHTML = hs.t ? `${hs.tgt}<small>bpm</small>` : 'Gefühl';
+    $('tFeel').textContent = FEEL[z.k];
+    $('tCadBox').style.display = SENS.pm.status === 'on' && LIVE.cad != null ? '' : 'none';
+  } else {
+  $('tCadBox').style.display = '';
   const ls = liveStatus(st);
   $('tLiveBox').className = 't-live ' + ls.cls;
   $('tLive').innerHTML = SENS.pm.status === 'on' && LIVE.pw3 != null ? `${LIVE.pw3}<small>W</small>` : '<span class="na">--</span>';
   $('tLiveTxt').textContent = SENS.pm.status === 'on' ? (ls.txt || 'warte auf Daten …') : 'Leistung oben verbinden';
+  }
   $('tAvgStep').textContent = T.stepIdx === i && T.stepN ? Math.round(T.stepSum / T.stepN) : '--';
   $('tCad').textContent = T.stepIdx === i && T.stepCadN ? Math.round(T.stepCad / T.stepCadN) : '--';
   const cs = cadStatus(st);
@@ -478,7 +527,8 @@ function updateTimer(){
   $('tStep').textContent = `${i + 1}/${T.steps.length}`;
   $('tElapsed').textContent = `${fmt(e)} / ${fmt(T.total)}`;
   const nx = T.steps[i + 1];
-  $('tNext').innerHTML = nx ? `<span class="muted">Danach</span> &nbsp;<b>${nx.label}</b> · <span class="num">${fmtStep(nx.d)} · ${range(nx)} W</span>` : '<span class="muted">Danach</span> &nbsp;<b>Fertig</b>';
+  const nxT = nx && T.hrMode ? hrTarget(nx, 0) : null;
+  $('tNext').innerHTML = nx ? `<span class="muted">Danach</span> &nbsp;<b>${nx.label}</b> · <span class="num">${fmtStep(nx.d)} · ${T.hrMode ? (nxT ? `Puls ${nxT[0]}–${nxT[1]}` : 'nach Gefühl') : range(nx) + ' W'}</span>` : '<span class="muted">Danach</span> &nbsp;<b>Fertig</b>';
   updateFuel(e);
   const cur = $('cursor'); if(cur){ const x = e / T.total * 1000; cur.setAttribute('x1', x); cur.setAttribute('x2', x); }
   $('tPlay').textContent = T.running ? 'Pause' : (e > 0 && e < T.total ? 'Weiter' : 'Start');
@@ -541,8 +591,27 @@ function phaseTally(w){
     allPlan++; if(d) all++; if(x >= ph.from){ plan++; if(d) done++; } });
   return {ph, done, plan, all, allPlan, skip};
 }
+function hrFeedback(){
+  const S0 = T.sess; if(!S0 || T.nH < 300) return '';
+  let html = '<div class="fb"><h4>Heute (nach Puls)</h4><ul class="why">';
+  if(T.hrTot) html += `<li>${Math.round(T.hrIn / T.hrTot * 100)} % der Zeit im Pulsziel (ohne die Anlaufphasen nach jedem Wechsel).</li>`;
+  /* nur die eigentlichen Abschnitte: ab Tempo oder lange Grundlage; Stufen eines Intervalls zusammengefasst */
+  const rows = [], by = new Map();
+  T.hrSecs.forEach(r => { const s = T.steps[r.i]; if(!(s.lo >= .76 || s.d >= 1200)) return; const k = s.grp || s.label;
+    if(!by.has(k)) by.set(k, {l:[], lo:Infinity, hi:0}); const g = by.get(k), t = hrTarget(s, 0); g.l.push(r); g.lo = Math.min(g.lo, t[0]); g.hi = Math.max(g.hi, t[1]); });
+  by.forEach((g, k) => { if(g.l.length < 120) return;
+    rows.push(`<tr><td>${esc(k)}</td><td class="num r">${g.lo}–${g.hi}</td><td class="num r"><b>${Math.round(g.l.reduce((x, r) => x + r.h, 0) / g.l.length)}</b></td><td class="num r">${Math.round(g.l.filter(r => r.ok).length / g.l.length * 100)} %</td></tr>`); });
+  const g = T.hrSecs.filter(r => T.steps[r.i].d >= 1200);
+  if(g.length >= 1200){ const h = Math.floor(g.length / 2), m1 = g.slice(0, h).reduce((x, r) => x + r.h, 0) / h, m2 = g.slice(h).reduce((x, r) => x + r.h, 0) / (g.length - h);
+    html += `<li>Puls im langen Abschnitt: erste Hälfte Ø ${Math.round(m1)}, zweite Hälfte Ø ${Math.round(m2)}${m2 - m1 > 8 ? ' – deutlich gestiegen. Ohne Watt lässt sich nicht trennen, ob das Drift bei gleicher Leistung war oder ob du schneller geworden bist.' : '.'}</li>`; }
+  html += `<li>Ohne Wattmeter ist das eine Schätzung: Die Pulsziele kommen aus deinen bisherigen Fahrten${T.hrOff ? ` (angepasst um ${T.hrOff > 0 ? '+' : ''}${T.hrOff})` : ''}. Strava wertet diese Fahrt nicht als Intervalle aus, und sie verändert den Plan nicht.</li></ul>`;
+  if(rows.length) html += `<div class="scroll"><table><thead><tr><th>Abschnitt</th><th class="r">Ziel</th><th class="r">Ø Puls</th><th class="r">im Ziel</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
+  return html + '</div>';
+}
 function liveFeedback(){
-  const S0 = T.sess; if(!S0 || T.nP < 300) return '';
+  const S0 = T.sess; if(!S0) return '';
+  if(T.hrMode && T.nP < 300){ const f = hrFeedback(); return f ? f.replace(/<\/div>$/, '') + placeFeedback(S0) + '</div>' : ''; }
+  if(T.nP < 300) return '';
   const st = liveStream(), ftp = state.ftp, id = `${S0.w}-${S0.key}`;
   const famUse = S0.fam || (T.steps.some(s => s.lo >= .86 && s.lo < 1.5) ? 'ss' : T.steps.some(s => s.lo >= .76 && s.lo < 1.5) ? 'ka' : null);
   const units = famUse ? analyze(T.steps, famUse, st, ftp) : [];
@@ -588,7 +657,11 @@ function liveFeedback(){
       html += `<p class="small">${Math.abs(diff) < 5 ? `Dein Puls lag bei dieser Leistung im üblichen Bereich (erwartet etwa ${exp}).` : diff < 0 ? `Dein Puls lag ${-diff} Schläge unter dem, was du bei ${now.w} W sonst hattest. Das spricht für Fortschritt – oder für Müdigkeit, wenn es sich schwer angefühlt hat.` : `Dein Puls lag ${diff} Schläge über deinem üblichen Wert bei ${now.w} W. Oft sind das Wärme, wenig Schlaf, Stress oder ein beginnender Infekt, kein Formverlust.`} Eine einzelne Einheit schwankt, aussagekräftig ist der Trend über mehrere Wochen.</p>`;
     } else html += `<p class="small muted">Noch keine früheren ausgewerteten Einheiten mit diesem Bereich. Heute: ${now.w} W bei Puls ${now.h}.</p>`;
   }
-  /* 3) Einordnung in Phase und Gesamtplan */
+  return html + placeFeedback(S0) + '</div>';
+}
+function placeFeedback(S0){
+  /* Einordnung in Phase und Gesamtplan */
+  let html = '';
   const t = phaseTally(S0.w), ph = t.ph, days = Math.ceil((RACE - today()) / DAY), rec = RECOVERY.has(S0.w);
   html += `<h4>Einordnung</h4><ul class="why">
     <li>Woche ${S0.w} von ${WEEKS} · Phase ${ph.n} „${ph.name}“ (Woche ${S0.w - ph.from + 1} von ${ph.to - ph.from + 1}): ${ph.focus}.</li>
@@ -596,7 +669,7 @@ function liveFeedback(){
     ${S0.goal ? `<li>Ziel der Einheit: ${S0.goal.z}</li>` : ''}
     <li>In dieser Phase ${t.done} von ${t.plan} Pflicht-Einheiten geschafft, im ganzen Plan ${t.all} von ${t.allPlan}${t.skip ? ` (${t.skip} bewusst ausgelassen, nicht mitgezählt)` : ''}.</li>
     <li>${days > 0 ? `Noch ${days} Tage bis Eschborn–Frankfurt.` : 'Renntag erreicht.'}${ph.n < 5 ? ` Danach kommt „${PHASES[ph.n].name}“: ${PHASES[ph.n].focus}.` : ''}</li></ul>`;
-  return html + '</div>';
+  return html;
 }
 /* Während des Trainings verlängern */
 function restart(){ T.starts = []; let a = 0; T.steps.forEach(x => { T.starts.push(a); a += x.d; }); T.total = a; T.fuel = fuelPlan(T.steps); }

@@ -163,6 +163,13 @@ main{display:flex;flex-direction:column;gap:24px}
 .bigbtn svg{width:18px;height:18px}
 .ghostbtn{width:100%;min-height:48px;border-radius:12px;background:var(--g2);font-weight:600;font-size:16px;margin-top:10px}
 .ghostbtn.on{color:var(--ok)} .ghostbtn.soft{color:var(--th)}
+.ghostbtn.hrbtn{color:#ff6961}
+.t-feelbox{display:none}
+#timer.hrmode .t-hrbox{display:none}
+#timer.hrmode .t-feelbox{display:block;text-align:left;border-left:0;padding-left:0}
+#timer.hrmode .t-feelbox span{display:block;font-size:20px;font-weight:600;line-height:1.25;margin-top:4px}
+#timer.hrmode .t-live .t-big{color:#ff6961}
+#timer.hrmode .t-live.ok .t-big{color:var(--ok)} #timer.hrmode .t-live.low .t-big{color:#64b5ff} #timer.hrmode .t-live.high .t-big{color:#ff6961}
 .ghostbtn.skipbtn{background:transparent;box-shadow:inset 0 0 0 1px var(--g3);color:var(--l2);font-weight:500}
 .skipnote{box-shadow:inset 3px 0 0 var(--th)}
 .hint{padding:12px 14px;border-radius:12px;background:var(--g2);font-size:15px;margin-top:12px}
@@ -506,7 +513,7 @@ details summary{cursor:pointer}
         <div class="t-cadr"><small>Ziel</small><b class="num" id="tCadTgt">–</b><span class="t-cadtxt" id="tCadTxt"></span></div>
       </div>
       <div class="t-sub">
-        <div class="t-hrbox"><small>Puls</small><b class="num" id="tHrBig">--</b></div>
+        <div class="t-hrbox"><small>Puls</small><b class="num" id="tHrBig">--</b></div><div class="t-feelbox"><small>So soll es sich anfühlen</small><span id="tFeel"></span></div>
         <div><small>Noch im Abschnitt</small><b class="num" id="tRemain">0:00</b></div>
       </div>
       <div class="t-bar"><span id="tBar"></span></div>
