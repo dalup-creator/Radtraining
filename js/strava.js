@@ -85,7 +85,7 @@ function indexActs(){
     const d = actDate(a), w = weekOfDate(d), mv = (a.summary && a.summary.moving_time) || 0, ride = RIDE.has(a.sport_type);
     if(ride && mv >= 900 && (!SV.lastRide || d > SV.lastRide)) SV.lastRide = d;
     if(w >= 1 && w <= WEEKS){ const wk = SV.week[w] || (SV.week[w] = {ride:0, all:0, rides:0, n:0}); wk.all += mv; wk.n++; if(ride){ wk.ride += mv; wk.rides++; } }
-    if(ride && mv >= 1200) cand.push(a);
+    if(ride && mv >= 600) cand.push(a);
   }
   const put = (k, a) => { SV.match[k] = a; used.add(String(a.id)); };
   const links = ST.link || {}, xact = ST.xact || {};
@@ -101,7 +101,8 @@ function indexActs(){
     if(SV.match[k] || (links[k] && links[k].v === 'none')) return;
     const w = +m[1], from = addDays(weekStart(w), -1).getTime(), to = addDays(weekStart(w), 8).getTime();
     const ref = e.t > 1e12 ? e.t : sessDate(w, m[2]).getTime() + 12 * 3600000;
-    const pool = cand.filter(a => !used.has(String(a.id)) && actStart(a) >= from && actStart(a) < to).sort((x, y) => Math.abs(end(x) - ref) - Math.abs(end(y) - ref));
+    const minMv = flagVal('cut', k) ? 600 : 1200;
+    const pool = cand.filter(a => !used.has(String(a.id)) && a.summary.moving_time >= minMv && actStart(a) >= from && actStart(a) < to).sort((x, y) => Math.abs(end(x) - ref) - Math.abs(end(y) - ref));
     if(pool[0] && Math.abs(end(pool[0]) - ref) < 4 * DAY) put(k, pool[0]);
   });
   if(typeof indexKraft === 'function') indexKraft();
@@ -183,6 +184,8 @@ function analyze(steps, fam, st, ftp){
   units.extra = extra;
   return units;
 }
+/* Plan bis zum Abbruch: nur Abschnitte, die bis dahin (fast) fertig waren */
+function cutSteps(steps, at){ const out = []; let t = 0; for(const x of steps){ if(t + x.d > at + 30) break; out.push(x); t += x.d; } return out; }
 /* Bestwerte (20 Min., 60 Min.) der Fahrten der letzten 6 Wochen für FTP-Hinweise und den Test-Verzicht */
 async function scanPerf(){
   const cutoff = addDays(today(), -42);
@@ -224,13 +227,17 @@ async function evalScan(){
   const ids = Object.keys(SV.match).map(id => { const [w, k] = id.split('-'); return {id, w:+w, k}; }).sort((a, b) => sk(a.w, a.k) - sk(b.w, b.k));
   for(const {id, w, k} of ids){
     const a = SV.match[id], old = ST.ev[id] && ST.ev[id].v;
-    if(old && old.act === String(a.id)) continue;
+    const cut = flagVal('cut', id), cutKey = cut ? `${cut.why}@${cut.at || ''}` : null;
+    if(old && old.act === String(a.id) && (old.cut || null) === cutKey) continue;
     const s = sessions(w).find(x => x.key === k);
     if(!s || !s.fam || s.soft) continue;
     let st;
     try{ st = streamsOf(await getStreams(a.id)); }catch(e){ if(e.code) break; continue; }
-    const base = {fam:s.fam, variant:s.variant ? s.variant.id : null, act:String(a.id), ftp:state.ftp, date:String(a.start_local || '').slice(0, 10)};
-    const un = st ? analyze(s.steps, s.fam, st, state.ftp) : null;
+    const base = {fam:s.fam, variant:s.variant ? s.variant.id : null, act:String(a.id), ftp:state.ftp, date:String(a.start_local || '').slice(0, 10), cut:cutKey};
+    /* Vorzeitig beendet: bei Zeitmangel oder Unwohlsein nur die Abschnitte bis zum Abbruch werten */
+    const steps = cut && cut.why !== 'hart' ? cutSteps(s.steps, cut.at || (a.summary && a.summary.elapsed_time) || 0) : s.steps;
+    const un = st ? analyze(steps, s.fam, st, state.ftp) : null;
+    if(un && cut) un.extra = 0;
     ST.ev[id] = {v:st ? Object.assign(base, {units:un, extra:un.extra || 0, man:s.man || 0, hr:st.hasHr}) : Object.assign(base, {none:true}), t:Date.now()};
     changed = true;
   }

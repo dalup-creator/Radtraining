@@ -343,6 +343,9 @@ function decide(ev, rpe, priorEf){
   const inFade = det.some(u => u.fade && u.fade < .93);
   const overN = det.filter(u => !u.sprint && u.w > 1.05 * u.hi * ftp).length, over = det.length >= 2 && overN >= Math.ceil(det.length / 2);
   const why = [];
+  const CUTTXT = {zeit:'aus Zeitgründen', hart:'weil es zu hart war', krank:'weil du dich nicht gut gefühlt hast'};
+  const cutWhy = ev.cut ? String(ev.cut).split('@')[0] : null;
+  if(cutWhy && cutWhy !== 'hart' && !det.length) return {delta:0, verdict:'Abgebrochen', cls:'mid', why:[`Vorzeitig beendet ${CUTTXT[cutWhy] || ''}, bevor das erste Intervall fertig war. Die Einheit ändert den Plan nicht.`], ef:null, hits, planned};
   if(!det.length) return {delta:0, verdict:'Nicht erkannt', cls:'na', why:['In der Fahrt waren keine Intervalle zu finden, die zum Plan passen. War das die geplante Einheit?'], ef:null, hits, planned};
   const struggle = missed >= 2 || hits / planned < .75;
   const shaky = missed === 1 || (fadeAcross !== null && fadeAcross < .95) || inFade || (drift !== null && drift > .07);
@@ -361,6 +364,10 @@ function decide(ev, rpe, priorEf){
   else if(struggle){ delta = -1; verdict = 'Zurücknehmen'; cls = 'bad'; }
   else if(shaky || rpe >= 9){ delta = 0; verdict = 'Halten'; cls = 'mid'; }
   else { delta = 1; verdict = 'Steigern'; cls = 'good'; }
+  if(cutWhy === 'hart'){ delta = -1; verdict = 'Zurücknehmen'; cls = 'bad'; why.unshift('Vorzeitig beendet, weil es zu hart war. Die fehlenden Abschnitte zählen als nicht geschafft.'); }
+  else if(cutWhy === 'krank'){ delta = 0; verdict = 'Gewertet bis zum Abbruch'; cls = 'mid'; why.unshift('Vorzeitig beendet, weil du dich nicht gut gefühlt hast. Gewertet sind nur die Abschnitte bis zum Abbruch, der Plan bleibt gleich. Wenn du krank wirst: Woche sanft fahren.'); }
+  else if(cutWhy === 'zeit'){ why.unshift('Vorzeitig beendet aus Zeitgründen. Gewertet sind nur die Abschnitte bis zum Abbruch.');
+    if(delta > 0){ delta = 0; verdict = 'Halten'; cls = 'mid'; why.push('Gesteigert wird erst nach einer vollständigen Einheit.'); } }
   return {delta, verdict, cls, why, ef, hrDiff, efBase, drift, hits, planned, fatigue, struggle, over};
 }
 

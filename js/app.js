@@ -1,8 +1,8 @@
 /* ================= Speicher und Stand ================= */
 const DEFAULT_FTP = 228;
 function fillST(s){
-  s = Object.assign({v:1, ftp:null, ftpLog:[], done:{}, soft:{}, force:{}, waive:{}, ev:{}, rpe:{}, nov:{}, man:{}, link:{}, skip:{}, xact:{}, dismiss:[]}, s || {});
-  ['done', 'soft', 'force', 'waive', 'ev', 'rpe', 'nov', 'man', 'link', 'skip', 'xact'].forEach(k => { s[k] = Object.assign({}, s[k] || {}); });
+  s = Object.assign({v:1, ftp:null, ftpLog:[], done:{}, soft:{}, force:{}, waive:{}, ev:{}, rpe:{}, nov:{}, man:{}, link:{}, skip:{}, xact:{}, cut:{}, dismiss:[]}, s || {});
+  ['done', 'soft', 'force', 'waive', 'ev', 'rpe', 'nov', 'man', 'link', 'skip', 'xact', 'cut'].forEach(k => { s[k] = Object.assign({}, s[k] || {}); });
   s.ftpLog = Array.isArray(s.ftpLog) ? s.ftpLog.slice() : []; s.dismiss = Array.isArray(s.dismiss) ? s.dismiss.slice() : [];
   if(!s.ftpLog.length) s.ftpLog = [{date:'2026-11-10', ftp:228, src:'FTP-Test: 20 Min. Ø 240 W'}];
   delete s.savedAt;
@@ -15,7 +15,7 @@ function mergeST(a, b){
   return fillST({v:1, ftp:pick(a.ftp, b.ftp),
     ftpLog:Object.values(logs).sort((x, y) => x.date < y.date ? -1 : x.date > y.date ? 1 : 0),
     done:mergeMap(a.done, b.done), soft:mergeMap(a.soft, b.soft), force:mergeMap(a.force, b.force), waive:mergeMap(a.waive, b.waive),
-    ev:mergeMap(a.ev, b.ev), rpe:mergeMap(a.rpe, b.rpe), nov:mergeMap(a.nov, b.nov), man:mergeMap(a.man, b.man), link:mergeMap(a.link, b.link), skip:mergeMap(a.skip, b.skip), xact:mergeMap(a.xact, b.xact),
+    ev:mergeMap(a.ev, b.ev), rpe:mergeMap(a.rpe, b.rpe), nov:mergeMap(a.nov, b.nov), man:mergeMap(a.man, b.man), link:mergeMap(a.link, b.link), skip:mergeMap(a.skip, b.skip), xact:mergeMap(a.xact, b.xact), cut:mergeMap(a.cut, b.cut),
     dismiss:[...new Set([...(a.dismiss || []), ...(b.dismiss || [])])]});
 }
 let ST = fillST(store.get('st1', null));
@@ -266,6 +266,7 @@ function renderTraining(){
     <div class="col">
       <div class="group">
         <button class="row plain" id="doneBtn"><span class="rt"><b>${isDone(w, s.key) ? 'Erledigt' : 'Als erledigt markieren'}</b>${isDone(w, s.key) ? '<span>Antippen nimmt den Haken zurück</span>' : ''}</span><span class="${isDone(w, s.key) ? 'done' : 'chev'}">${isDone(w, s.key) ? '✓' : '○'}</span></button>
+        ${isDone(w, s.key) ? (flagVal('cut', `${w}-${s.key}`) ? `<button class="row plain" id="cutBtn"><span class="rt"><b style="color:var(--th)">Vorzeitig beendet</b><span>${cutTxt(flagVal('cut', `${w}-${s.key}`))} · ändern</span></span><span class="chev">›</span></button>` : '<button class="row plain" id="cutBtn"><span class="rt"><b>Vorzeitig abgebrochen?</b><span>Grund angeben, damit Auswertung und Plan stimmen</span></span><span class="chev">›</span></button>') : ''}
         ${rideRow(w, s.key)}
         ${svTok() && SV.acts.length ? (() => { const a = stravaMatch(w, s.key), none = ST.link[`${w}-${s.key}`] && ST.link[`${w}-${s.key}`].v === 'none';
           if(a) return `<button class="row plain" id="pickRide"><span class="rt"><b>Strava: ${esc(a.name)}</b><span>${fmtDL(actDate(a))} · ${fmtLen(a.summary.moving_time)} · andere Fahrt wählen</span></span><span class="chev">›</span></button>`;
@@ -292,6 +293,7 @@ function bindTraining(){
   on('skipBtn', () => { const id = `${state.week}-${state.key}`; setFlag('skip', id, !flagVal('skip', id)); render(); });
   on('doneBtn', () => { const nv = !isDoneManual(state.week, state.key); setFlag('done', `${state.week}-${state.key}`, nv); render(); if(nv && svTok() && rideFor(state.week, state.key)) stravaLoad(); else if(SV.acts.length) evalScan(); });
   bindRide();
+  on('cutBtn', () => openCut(state.week, state.key, null, false));
   on('pickRide', () => openRidePicker(state.week, state.key));
   on('softBtn', () => { setFlag('soft', state.week, !isSoft(state.week)); render(); });
   on('forceTest', () => { setFlag('force', state.week, true); render(); });
@@ -569,7 +571,7 @@ function showDone(){
 function resetSession(w, k){
   const id = `${w}-${k}`, now = Date.now(), a = stravaMatch(w, k);
   if(a) ST.xact[String(a.id)] = {v:true, t:now};
-  ST.done[id] = {v:false, t:now}; ST.link[id] = {v:null, t:now}; ST.ev[id] = {v:null, t:now}; ST.rpe[id] = {v:null, t:now}; ST.skip[id] = {v:false, t:now};
+  ST.done[id] = {v:false, t:now}; ST.link[id] = {v:null, t:now}; ST.ev[id] = {v:null, t:now}; ST.rpe[id] = {v:null, t:now}; ST.skip[id] = {v:false, t:now}; ST.cut[id] = {v:null, t:now};
   persist(); if(SV.acts.length) indexActs(); haPush();
   if(typeof showToast === 'function') showToast('Einheit zurückgesetzt. Du kannst sie neu starten.');
 }
@@ -803,12 +805,37 @@ $('tPlay').onclick = () => {
 };
 $('tFwd').onclick = () => { const i = idxAt(elapsed()); if(i < T.steps.length - 1) setElapsed(T.starts[i + 1]); };
 $('tBack').onclick = () => { const e = elapsed(), i = idxAt(e); setElapsed(e - T.starts[i] > 3 || i === 0 ? T.starts[i] : T.starts[i - 1]); };
-function closeTimer(){
-  if(T.running && elapsed() > 60 && !T.done){ if($('tClose').dataset.sure !== '1'){ $('tClose').dataset.sure = '1'; $('tClose').textContent = 'Wirklich beenden?'; setTimeout(() => { $('tClose').dataset.sure = ''; $('tClose').textContent = 'Beenden'; }, 3000); return; } }
+/* ================= Vorzeitig beenden: Grund festhalten, damit Zuordnung und Auswertung stimmen ================= */
+const CUTOPT = [['zeit', 'Keine Zeit mehr', 'Gewertet wird nur bis hier. Der Plan wird nicht schwerer, aber auch nicht leichter.'],
+  ['hart', 'Zu hart', 'Zählt als nicht geschafft: Diese Einheit wird nächstes Mal etwas leichter.'],
+  ['krank', 'Fühle mich nicht gut', 'Gewertet wird nur bis hier, der Plan bleibt gleich.']];
+function openCut(w, k, at, inTimer){
+  const id = `${w}-${k}`, cur = flagVal('cut', id);
+  $('dlg').innerHTML = `<div class="dlg-box"><h3>${inTimer ? 'Training vorzeitig beenden?' : 'Vorzeitig abgebrochen?'}</h3>
+    <p class="muted small" style="margin:0">${inTimer ? `Nach ${fmt(at)}. ` : ''}Mit dem Grund findet die App die kürzere Fahrt in Strava und wertet sie richtig aus.</p>
+    <div class="group">${CUTOPT.map(([v, t, d]) => `<button class="row plain" data-cut="${v}"><span class="rt"><b>${t}</b><span>${d}</span></span><span class="${cur && cur.why === v ? 'done' : 'chev'}">${cur && cur.why === v ? '✓' : '›'}</span></button>`).join('')}
+      ${inTimer ? '<button class="row plain" data-cut="close"><span class="rt"><b>Nur schließen</b><span>Nicht abhaken, nichts werten (z. B. aus Versehen gestartet)</span></span></button>'
+        : cur ? '<button class="row plain" data-cut="none"><span class="rt"><b>Doch vollständig gefahren</b><span>Abbruch-Vermerk löschen</span></span></button>' : ''}</div>
+    <div class="dlg-btns"><button class="ghostbtn" id="cutNo">${inTimer ? 'Weiterfahren' : 'Schließen'}</button></div></div>`;
+  $('dlg').hidden = false;
+  $('cutNo').onclick = () => { $('dlg').hidden = true; };
+  document.querySelectorAll('[data-cut]').forEach(b => b.onclick = () => {
+    const v = b.dataset.cut; $('dlg').hidden = true;
+    if(v === 'close'){ closeTimer(true); return; }
+    if(v === 'none') setFlag('cut', id, null);
+    else { setFlag('cut', id, {why:v, at:inTimer ? Math.round(at) : (cur && cur.at) || null}); if(!isDoneManual(w, k)) setFlag('done', id, true); }
+    if(inTimer) closeTimer(true); else render();
+    showToast(v === 'none' ? 'Abbruch-Vermerk gelöscht.' : 'Vermerkt. Die Auswertung berücksichtigt den Abbruch.');
+    if(svTok()) stravaLoad(); else if(SV.acts.length) evalScan();
+  });
+}
+const cutTxt = c => `${(CUTOPT.find(x => x[0] === c.why) || [, 'Abgebrochen'])[1]}${c.at ? ` · nach ${fmtLen(c.at)}` : ''}`;
+function closeTimer(force){
+  if(force !== true && elapsed() > 60 && !T.done){ if(T.running){ T.acc += Date.now() - T.t0; T.running = false; updateTimer(); } openCut(T.sess.w, T.sess.key, elapsed(), true); return; }
   $('tClose').dataset.sure = ''; $('tClose').textContent = 'Beenden';
   rideFlush(); clearInterval(T.iv); T.running = false; $('timer').classList.remove('open'); document.body.style.overflow = ''; render();
 }
-$('tClose').onclick = closeTimer;
+$('tClose').onclick = () => closeTimer();
 $('tMark').onclick = () => { setFlag('done', `${state.week}-${state.key}`, true); closeTimer(); if(svTok()) stravaLoad(); };
 onLive(() => { renderSensors(); if($('timer').classList.contains('open')) updateTimer(); });
 
