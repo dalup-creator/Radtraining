@@ -159,6 +159,15 @@ main{display:flex;flex-direction:column;gap:24px}
 .chart .trace{fill:none;stroke:#fff;stroke-width:2.5;stroke-linejoin:round;vector-effect:non-scaling-stroke}
 .chart .trace.hr{stroke:#ff453a;stroke-width:2.2}
 .chart text.hrlab{fill:#ff6961;font-weight:600}
+.watchhint{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;background:var(--blueBg);box-shadow:inset 0 0 0 1.5px var(--blue);margin:4px 0 10px;font-size:15px;line-height:1.35}
+.watchhint .wi{font-size:28px;line-height:1}
+.watchhint b{display:block;font-size:17px;color:#fff}
+.watchask{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.82);padding:24px}
+.watchask[hidden]{display:none}
+.watchask .box{max-width:460px;width:100%;background:var(--g1);border-radius:20px;padding:24px;display:flex;flex-direction:column;gap:14px;text-align:center;box-shadow:inset 0 0 0 2px var(--blue)}
+.watchask .wi{font-size:56px;line-height:1}
+.watchask h3{font-size:26px;margin:0}
+.watchask .ghostbtn{margin:0}
 .bigbtn{width:100%;height:54px;border-radius:14px;background:linear-gradient(180deg,#ff9440,#ff6a10);box-shadow:0 10px 30px -12px rgba(255,106,16,.9);color:#fff;font-size:17px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px}
 .bigbtn svg{width:18px;height:18px}
 .ghostbtn{width:100%;min-height:48px;border-radius:12px;background:var(--g2);font-weight:600;font-size:16px;margin-top:10px}
@@ -545,13 +554,13 @@ details summary{cursor:pointer}
 
 <div id="dlg" hidden></div>
 
-<script src="js/plan.js?v=1796300000"></script>
-<script src="js/views.js?v=1796300000"></script>
-<script src="js/ble.js?v=1796300000"></script>
-<script src="js/strava.js?v=1796300000"></script>
-<script src="js/ha.js?v=1796300000"></script>
-<script src="js/bilanz.js?v=1796300000"></script>
-<script src="js/ride.js?v=1796300000"></script>
-<script src="js/app.js?v=1796300000"></script>
+<script src="js/plan.js?v=1796310000"></script>
+<script src="js/views.js?v=1796310000"></script>
+<script src="js/ble.js?v=1796310000"></script>
+<script src="js/strava.js?v=1796310000"></script>
+<script src="js/ha.js?v=1796310000"></script>
+<script src="js/bilanz.js?v=1796310000"></script>
+<script src="js/ride.js?v=1796310000"></script>
+<script src="js/app.js?v=1796310000"></script>
 </body>
 </html>

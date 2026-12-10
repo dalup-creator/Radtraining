@@ -259,7 +259,7 @@ function renderTraining(){
       ${fuelSummary(s.steps) ? `<div class="fuelsum"><span class="lamp mini">${BULB}</span>Verpflegung: ${fuelSummary(s.steps)}. Die Lampe im Timer erinnert dich.</div>` : ''}
       <div class="hstats"><div><small>Dauer</small><b class="num">${fmtLen(total(s.steps))}</b></div><div><small>Ab Tempo</small><b class="num">${fmtLen(work)}</b></div><div><small>Belastung</small><b class="num">${tss}</b></div></div>
       ${isSkipped(w, s.key) ? `<div class="hint skipnote"><b>Bewusst ausgelassen.</b> Die Einheit zählt nicht als verpasst und wird nicht nachgeholt. <button class="linkbtn" id="skipBtn">Doch fahren</button></div>`
-        : `<button class="bigbtn" id="startBtn">${playIco}${s.key === 'lang' ? 'Indoor-Version starten' : 'Training starten'}</button>
+        : `${isDone(w, s.key) ? '' : '<div class="watchhint"><span class="wi">⌚</span><span><b>Polar-Uhr starten nicht vergessen</b>Erst auf der Uhr „Radfahren drinnen“ starten, dann hier Training starten.</span></div>'}<button class="bigbtn" id="startBtn">${playIco}${s.key === 'lang' ? 'Indoor-Version starten' : 'Training starten'}</button>
            <button class="ghostbtn hrbtn" id="startHrBtn">Training ohne Wattmeter (nach Puls)</button>${isDone(w, s.key) ? '' : '<button class="ghostbtn skipbtn" id="skipBtn">Einheit bewusst auslassen</button>'}`}
       ${waivedHint}
     </div>
@@ -393,7 +393,7 @@ function openTimer(hrMode){
   $('timer').classList.toggle('hrmode', T.hrMode);
   T.sess = {w:state.week, key:s.key, title:s.title, fam:s.fam || null, man:s.man || 0, goal:s.goal || null, bonus:!!s.bonus, lang:s.key === 'lang'};
   T.steps = s.steps.map(x => Object.assign({}, x)); T.test = !!s.test; T.addMin = 0; T.addInt = 0; restart();
-  T.acc = 0; T.running = false; T.lastSec = -1; T.lastIdx = -1; T.done = false;
+  T.acc = 0; T.running = false; T.lastSec = -1; T.lastIdx = -1; T.done = false; T.watchAsked = false;
   T.fuelAck = new Set(); T.fuelLit = null; T.fuel = fuelPlan(T.steps);
   T.rec = []; T.hrRec = []; T.recSec = -1; T.stepIdx = -1; T.stepSum = 0; T.stepN = 0; T.sumP = 0; T.nP = 0; T.sumH = 0; T.nH = 0;
   rideStart();
@@ -782,7 +782,19 @@ function flashMsg(t){
 }
 $('tAddTime').onclick = addTime;
 $('tAddInt').onclick = addInterval;
+/* Vor dem ersten Start: Läuft die Polar-Uhr? */
+function watchAsk(go){
+  let el = $('watchAsk');
+  if(!el){ el = document.createElement('div'); el.id = 'watchAsk'; el.className = 'watchask';
+    el.innerHTML = '<div class="box"><span class="wi">⌚</span><h3>Polar-Uhr gestartet?</h3><p class="muted" style="margin:0">Auf der Uhr „Radfahren drinnen“ starten, damit die Fahrt wie gewohnt über Polar zu Strava geht.</p><button class="bigbtn" id="watchYes">Uhr läuft – los geht\'s</button><button class="ghostbtn" id="watchNo">Ohne Uhr fahren</button></div>';
+    $('timer').appendChild(el); }
+  el.hidden = false;
+  const done = () => { el.hidden = true; T.watchAsked = true; go(); };
+  $('watchYes').onclick = done;
+  $('watchNo').onclick = () => { done(); $('tMsg').textContent = 'Ohne Uhr: Nach dem Abhaken die eigene Aufzeichnung zu Strava hochladen.'; };
+}
 $('tPlay').onclick = () => {
+  if(!T.running && !T.watchAsked && elapsed() === 0){ watchAsk(() => $('tPlay').onclick()); return; }
   if(!T.ctx){ try{ T.ctx = new (window.AudioContext || window.webkitAudioContext)(); }catch(e){} }
   if(T.ctx && T.ctx.state === 'suspended') T.ctx.resume().catch(() => {});
   if(T.running){ T.acc += Date.now() - T.t0; T.running = false; }
