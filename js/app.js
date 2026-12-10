@@ -266,6 +266,7 @@ function renderTraining(){
     <div class="col">
       <div class="group">
         <button class="row plain" id="doneBtn"><span class="rt"><b>${isDone(w, s.key) ? 'Erledigt' : 'Als erledigt markieren'}</b>${isDone(w, s.key) ? '<span>Antippen nimmt den Haken zurück</span>' : ''}</span><span class="${isDone(w, s.key) ? 'done' : 'chev'}">${isDone(w, s.key) ? '✓' : '○'}</span></button>
+        ${rideRow(w, s.key)}
         ${svTok() && SV.acts.length ? (() => { const a = stravaMatch(w, s.key), none = ST.link[`${w}-${s.key}`] && ST.link[`${w}-${s.key}`].v === 'none';
           if(a) return `<button class="row plain" id="pickRide"><span class="rt"><b>Strava: ${esc(a.name)}</b><span>${fmtDL(actDate(a))} · ${fmtLen(a.summary.moving_time)} · andere Fahrt wählen</span></span><span class="chev">›</span></button>`;
           if(isDone(w, s.key)) return `<button class="row plain" id="pickRide"><span class="rt"><b>${none ? 'Ohne Strava-Fahrt' : 'Noch keine Fahrt in Strava'}</b><span>Fahrt zuordnen</span></span><span class="chev">›</span></button>`;
@@ -289,7 +290,8 @@ function bindTraining(){
     if(T.resetAsk !== id){ T.resetAsk = id; render(); setTimeout(() => { if(T.resetAsk === id){ T.resetAsk = null; if(state.tab === 'training') render(); } }, 4000); return; }
     T.resetAsk = null; resetSession(state.week, state.key); render(); });
   on('skipBtn', () => { const id = `${state.week}-${state.key}`; setFlag('skip', id, !flagVal('skip', id)); render(); });
-  on('doneBtn', () => { setFlag('done', `${state.week}-${state.key}`, !isDoneManual(state.week, state.key)); render(); if(SV.acts.length) evalScan(); });
+  on('doneBtn', () => { const nv = !isDoneManual(state.week, state.key); setFlag('done', `${state.week}-${state.key}`, nv); render(); if(nv && svTok() && rideFor(state.week, state.key)) stravaLoad(); else if(SV.acts.length) evalScan(); });
+  bindRide();
   on('pickRide', () => openRidePicker(state.week, state.key));
   on('softBtn', () => { setFlag('soft', state.week, !isSoft(state.week)); render(); });
   on('forceTest', () => { setFlag('force', state.week, true); render(); });
@@ -394,6 +396,7 @@ function openTimer(hrMode){
   T.acc = 0; T.running = false; T.lastSec = -1; T.lastIdx = -1; T.done = false;
   T.fuelAck = new Set(); T.fuelLit = null; T.fuel = fuelPlan(T.steps);
   T.rec = []; T.hrRec = []; T.recSec = -1; T.stepIdx = -1; T.stepSum = 0; T.stepN = 0; T.sumP = 0; T.nP = 0; T.sumH = 0; T.nH = 0;
+  rideStart();
   $('tTitle').textContent = `${s.title} · Woche ${state.week}${T.hrMode ? ' · nach Puls' : ''}`;
   $('tDone').classList.remove('show');
   $('timer').classList.add('open'); document.body.style.overflow = 'hidden';
@@ -413,6 +416,8 @@ function recordSample(e, i){
   const pmOn = SENS.pm.status === 'on' && LIVE.pw3 != null;
   if(i !== T.stepIdx){ T.stepIdx = i; T.stepSum = 0; T.stepN = 0; T.stepCad = 0; T.stepCadN = 0; }
   if(pmOn){ T.rec.push({e:sec, p:LIVE.pw3, c:LIVE.cad || 0, i}); T.stepSum += LIVE.pw3; T.stepN++; T.sumP += LIVE.pw3; T.nP++; if(LIVE.cad > 0){ T.stepCad = (T.stepCad || 0) + LIVE.cad; T.stepCadN = (T.stepCadN || 0) + 1; } }
+  const hrOn = SENS.hr.status === 'on' && LIVE.hr;
+  if(pmOn || hrOn) rideSample(pmOn ? LIVE.pw3 : null, pmOn ? LIVE.cad : null, hrOn ? LIVE.hr : null);
   if(SENS.hr.status === 'on' && LIVE.hr){ T.sumH += LIVE.hr; T.nH++; T.hrRec.push({e:sec, h:LIVE.hr});
     if(T.hrMode){ const s = T.steps[i], hs = hrStatus(s, sec - T.starts[i], T.steps[i - 1]); if(hs.t && !hs.grace){ T.hrTot++; if(hs.cls === 'ok') T.hrIn++; T.hrSecs.push({i, h:LIVE.hr, ok:hs.cls === 'ok', e:sec}); } } }
   if(sec % 3 === 0) drawTrace();
@@ -542,6 +547,7 @@ function updateTimer(){
   if(e >= T.total && !T.done){ T.done = true; T.running = false; T.acc = T.total * 1000; beep(1200, .6); showDone(); $('tPlay').textContent = 'Start'; }
 }
 function showDone(){
+  rideFlush();
   let txt = 'Geschafft. Gut gemacht! Auf der Polar speichern, dann geht die Fahrt wie gewohnt zu Strava.';
   const parts = [];
   if(T.nP) parts.push(`Ø ${Math.round(T.sumP / T.nP)} W`);
@@ -780,7 +786,7 @@ $('tPlay').onclick = () => {
   if(!T.ctx){ try{ T.ctx = new (window.AudioContext || window.webkitAudioContext)(); }catch(e){} }
   if(T.ctx && T.ctx.state === 'suspended') T.ctx.resume().catch(() => {});
   if(T.running){ T.acc += Date.now() - T.t0; T.running = false; }
-  else { if(elapsed() >= T.total){ T.acc = 0; T.done = false; $('tDone').classList.remove('show'); T.rec = []; T.hrRec = []; T.sumP = T.nP = T.sumH = T.nH = 0; } T.t0 = Date.now(); T.running = true; T.lastIdx = idxAt(elapsed()); keepAwake(); }
+  else { if(elapsed() >= T.total){ T.acc = 0; T.done = false; $('tDone').classList.remove('show'); T.rec = []; T.hrRec = []; T.sumP = T.nP = T.sumH = T.nH = 0; rideStart(); } T.t0 = Date.now(); T.running = true; T.lastIdx = idxAt(elapsed()); keepAwake(); }
   updateTimer();
 };
 $('tFwd').onclick = () => { const i = idxAt(elapsed()); if(i < T.steps.length - 1) setElapsed(T.starts[i + 1]); };
@@ -788,10 +794,10 @@ $('tBack').onclick = () => { const e = elapsed(), i = idxAt(e); setElapsed(e - T
 function closeTimer(){
   if(T.running && elapsed() > 60 && !T.done){ if($('tClose').dataset.sure !== '1'){ $('tClose').dataset.sure = '1'; $('tClose').textContent = 'Wirklich beenden?'; setTimeout(() => { $('tClose').dataset.sure = ''; $('tClose').textContent = 'Beenden'; }, 3000); return; } }
   $('tClose').dataset.sure = ''; $('tClose').textContent = 'Beenden';
-  clearInterval(T.iv); T.running = false; $('timer').classList.remove('open'); document.body.style.overflow = ''; render();
+  rideFlush(); clearInterval(T.iv); T.running = false; $('timer').classList.remove('open'); document.body.style.overflow = ''; render();
 }
 $('tClose').onclick = closeTimer;
-$('tMark').onclick = () => { setFlag('done', `${state.week}-${state.key}`, true); closeTimer(); };
+$('tMark').onclick = () => { setFlag('done', `${state.week}-${state.key}`, true); closeTimer(); if(svTok()) stravaLoad(); };
 onLive(() => { renderSensors(); if($('timer').classList.contains('open')) updateTimer(); });
 
 /* ================= Start ================= */
@@ -808,4 +814,6 @@ importFromHash();
 if(SV.acts.length) indexActs();
 goToday(); render();
 svHandleRedirect().then(() => { goToday(); render(); stravaLoad(); });
+document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'hidden') rideFlush(); });
+window.addEventListener('pagehide', rideFlush);
 document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible' && svTok() && Date.now() - SV.storedAt > 10 * 60000 && !$('timer').classList.contains('open')) stravaLoad(); });

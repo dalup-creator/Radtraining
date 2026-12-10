@@ -13,7 +13,7 @@ function svAuthorize(){
   const c = svCfg(); if(!c) return;
   const st = Math.random().toString(36).slice(2); store.set('sv_state', st);
   location.href = 'https://www.strava.com/oauth/authorize?' + new URLSearchParams({client_id:c.id, redirect_uri:APP_URL, response_type:'code',
-    approval_prompt:'auto', scope:'read,activity:read_all,profile:read_all', state:st});
+    approval_prompt:'auto', scope:store.get('sv_wantwrite', false) ? 'read,activity:read_all,profile:read_all,activity:write' : 'read,activity:read_all,profile:read_all', state:st});
 }
 async function svToken(body){
   const c = svCfg();
@@ -31,7 +31,8 @@ async function svHandleRedirect(){
   try{ history.replaceState(null, '', location.pathname); }catch(e){}
   if(q.get('error')){ state.banner = 'Strava-Verbindung abgebrochen.'; return; }
   if(q.get('state') !== store.get('sv_state', '')){ state.banner = 'Strava-Antwort passt nicht zur Anfrage. Bitte noch einmal verbinden.'; return; }
-  try{ await svToken({code:q.get('code'), grant_type:'authorization_code'}); state.banner = 'Strava ist verbunden.'; }
+  try{ await svToken({code:q.get('code'), grant_type:'authorization_code'}); store.set('sv_scope', q.get('scope') || '');
+    state.banner = store.get('sv_wantwrite', false) && !/activity:write/.test(q.get('scope') || '') ? 'Strava ist verbunden, aber ohne Schreibrecht: Beim Freigeben das Häkchen für das Hochladen von Aktivitäten setzen.' : 'Strava ist verbunden.'; }
   catch(e){ SV.status = 'error'; SV.err = e.message; state.banner = 'Strava-Anmeldung fehlgeschlagen: ' + e.message; }
 }
 async function svApi(path){
