@@ -397,12 +397,12 @@ function openTimer(hrMode){
   T.steps = s.steps.map(x => Object.assign({}, x)); T.test = !!s.test; T.addMin = 0; T.addInt = 0; restart();
   T.acc = 0; T.running = false; T.lastSec = -1; T.lastIdx = -1; T.done = false; T.watchAsked = false;
   T.fuelAck = new Set(); T.fuelLit = null; T.fuel = fuelPlan(T.steps);
-  T.rec = []; T.hrRec = []; T.recSec = -1; T.stepIdx = -1; T.stepSum = 0; T.stepN = 0; T.sumP = 0; T.nP = 0; T.sumH = 0; T.nH = 0;
+  T.rec = []; T.hrRec = []; T.recAt = new Map(); T.hrIdx = new Map(); T.recSec = -1; T.stepIdx = -1; T.stepSum = 0; T.stepN = 0; T.sumP = 0; T.nP = 0; T.sumH = 0; T.nH = 0;
   rideStart();
   $('tTitle').textContent = `${s.title} · Woche ${state.week}${T.hrMode ? ' · nach Puls' : ''}`;
   $('tDone').classList.remove('show');
   $('timer').classList.add('open'); document.body.style.overflow = 'hidden';
-  $('tMsg').textContent = '';
+  $('tMsg').textContent = ''; JUMP.undo = null; JUMP.ask = null; resetJumpBtns();
   syncTimer(); clearInterval(T.iv); T.iv = setInterval(updateTimer, 250);
   keepAwake();
 }
@@ -417,12 +417,21 @@ function recordSample(e, i){
   T.recSec = sec;
   const pmOn = SENS.pm.status === 'on' && LIVE.pw3 != null;
   if(i !== T.stepIdx){ T.stepIdx = i; T.stepSum = 0; T.stepN = 0; T.stepCad = 0; T.stepCadN = 0; }
-  if(pmOn){ T.rec.push({e:sec, p:LIVE.pw3, c:LIVE.cad || 0, i}); T.stepSum += LIVE.pw3; T.stepN++; T.sumP += LIVE.pw3; T.nP++; if(LIVE.cad > 0){ T.stepCad = (T.stepCad || 0) + LIVE.cad; T.stepCadN = (T.stepCadN || 0) + 1; } }
+  if(pmOn){ putRec(T.rec, T.recAt, {e:sec, p:LIVE.pw3, c:LIVE.cad || 0, i}, 'p'); T.stepSum += LIVE.pw3; T.stepN++; if(LIVE.cad > 0){ T.stepCad = (T.stepCad || 0) + LIVE.cad; T.stepCadN = (T.stepCadN || 0) + 1; } }
   const hrOn = SENS.hr.status === 'on' && LIVE.hr;
   if(pmOn || hrOn) rideSample(pmOn ? LIVE.pw3 : null, pmOn ? LIVE.cad : null, hrOn ? LIVE.hr : null);
-  if(SENS.hr.status === 'on' && LIVE.hr){ T.sumH += LIVE.hr; T.nH++; T.hrRec.push({e:sec, h:LIVE.hr});
+  if(SENS.hr.status === 'on' && LIVE.hr){ putRec(T.hrRec, T.hrIdx, {e:sec, h:LIVE.hr}, 'h');
     if(T.hrMode){ const s = T.steps[i], hs = hrStatus(s, sec - T.starts[i], T.steps[i - 1]); if(hs.t && !hs.grace){ T.hrTot++; if(hs.cls === 'ok') T.hrIn++; T.hrSecs.push({i, h:LIVE.hr, ok:hs.cls === 'ok', e:sec}); } } }
   if(sec % 3 === 0) drawTrace();
+}
+/* Ein Wert pro Sekunde im Ablauf: Wer zurückspringt und eine Stelle neu fährt, ersetzt die alten Werte dort (keine Doppelungen in Grafik und Auswertung).
+   Die eigene Aufzeichnung für Strava (ride.js) läuft davon unabhängig nach Uhrzeit weiter. */
+function putRec(arr, at, r, k){
+  const j = at.get(r.e);
+  if(j != null){ const old = arr[j]; arr[j] = r; if(k === 'p'){ T.sumP += r.p - old.p; } else { T.sumH += r.h - old.h; } return; }
+  if(arr.length && arr[arr.length - 1].e > r.e){ arr.push(r); arr.sort((a, b) => a.e - b.e); at.clear(); arr.forEach((x, n) => at.set(x.e, n)); }
+  else { at.set(r.e, arr.length); arr.push(r); }
+  if(k === 'p'){ T.sumP += r.p; T.nP++; } else { T.sumH += r.h; T.nH++; }
 }
 function drawTrace(){
   const svg = $('tChart').querySelector('svg'), pl = $('trace'); if(!svg || !pl) return;
@@ -800,11 +809,74 @@ $('tPlay').onclick = () => {
   if(!T.ctx){ try{ T.ctx = new (window.AudioContext || window.webkitAudioContext)(); }catch(e){} }
   if(T.ctx && T.ctx.state === 'suspended') T.ctx.resume().catch(() => {});
   if(T.running){ T.acc += Date.now() - T.t0; T.running = false; }
-  else { if(elapsed() >= T.total){ T.acc = 0; T.done = false; $('tDone').classList.remove('show'); T.rec = []; T.hrRec = []; T.sumP = T.nP = T.sumH = T.nH = 0; rideStart(); } T.t0 = Date.now(); T.running = true; T.lastIdx = idxAt(elapsed()); keepAwake(); }
+  else { if(elapsed() >= T.total){ T.acc = 0; T.done = false; $('tDone').classList.remove('show'); T.rec = []; T.hrRec = []; T.recAt = new Map(); T.hrIdx = new Map(); T.sumP = T.nP = T.sumH = T.nH = 0; rideStart(); } T.t0 = Date.now(); T.running = true; T.lastIdx = idxAt(elapsed()); keepAwake(); }
   updateTimer();
 };
-$('tFwd').onclick = () => { const i = idxAt(elapsed()); if(i < T.steps.length - 1) setElapsed(T.starts[i + 1]); };
-$('tBack').onclick = () => { const e = elapsed(), i = idxAt(e); setElapsed(e - T.starts[i] > 3 || i === 0 ? T.starts[i] : T.starts[i - 1]); };
+/* ================= Springen im Ablauf: nachfragen, rückgängig machen, in der Grafik schieben =================
+   Weiter/Zurück fragen nach, sobald mehr als 20 s übersprungen oder mehr als 60 s wiederholt würden (zweimal tippen).
+   Nach jedem Sprung steht 30 s lang „Rückgängig“ bereit: zurück genau an die Stelle vor dem Sprung.
+   In der Grafik lässt sich die Position mit dem Finger verschieben (ziehen oder kurz halten, dann loslassen). */
+const JUMP = {ask:null, askT:null, undo:null, undoT:null};
+function jumpTo(sec, what){
+  const from = elapsed(), to = Math.max(0, Math.min(T.total - 1, sec));
+  if(Math.abs(to - from) < 1) return;
+  if(T.done){ T.done = false; $('tDone').classList.remove('show'); }
+  setElapsed(to);
+  JUMP.undo = from; clearTimeout(JUMP.undoT);
+  const st = T.steps[idxAt(to)];
+  $('tMsg').innerHTML = `${esc(what || 'Gesprungen')}: ${esc(st ? st.label : '')} bei ${fmt(to)}. <button class="linkbtn" id="tUndo" style="color:var(--accent);margin-left:6px">↶ Rückgängig (zurück zu ${fmt(from)})</button>`;
+  $('tUndo').onclick = () => { const u = JUMP.undo; if(u == null) return; JUMP.undo = null; clearTimeout(JUMP.undoT); setElapsed(u); $('tMsg').textContent = `Zurück bei ${fmt(u)}.`; };
+  JUMP.undoT = setTimeout(() => { JUMP.undo = null; const b = $('tUndo'); if(b) $('tMsg').textContent = ''; }, 30000);
+}
+function askJump(btn, label, txt, go){
+  if(JUMP.ask === btn){ clearTimeout(JUMP.askT); JUMP.ask = null; resetJumpBtns(); go(); return; }
+  resetJumpBtns(); JUMP.ask = btn;
+  $(btn).textContent = label; $(btn).classList.add('sure');
+  $('tMsg').textContent = txt;
+  clearTimeout(JUMP.askT); JUMP.askT = setTimeout(() => { JUMP.ask = null; resetJumpBtns(); if($('tMsg').textContent === txt) $('tMsg').textContent = ''; }, 4000);
+}
+function resetJumpBtns(){ $('tFwd').textContent = 'Überspringen ›'; $('tBack').textContent = '‹ Zurück'; $('tFwd').classList.remove('sure'); $('tBack').classList.remove('sure'); }
+$('tFwd').onclick = () => {
+  const e = elapsed(), i = idxAt(e); if(i >= T.steps.length - 1) return;
+  const to = T.starts[i + 1], skip = to - e, nx = T.steps[i + 1];
+  const go = () => jumpTo(to, 'Übersprungen');
+  if(skip <= 20) return go();
+  askJump('tFwd', 'Sicher?', `Noch ${fmt(skip)} „${T.steps[i].label}“ überspringen und zu „${nx.label}“ springen? Zum Bestätigen nochmal „Sicher?“ tippen.`, go);
+};
+$('tBack').onclick = () => {
+  const e = elapsed(), i = idxAt(e), to = e - T.starts[i] > 3 || i === 0 ? T.starts[i] : T.starts[i - 1], back = e - to;
+  const go = () => jumpTo(to, 'Zurückgesprungen');
+  if(back <= 60) return go();
+  askJump('tBack', 'Sicher?', `${fmt(back)} zurück an den Anfang von „${T.steps[idxAt(to)].label}“? Zum Bestätigen nochmal „Sicher?“ tippen.`, go);
+};
+/* Position in der Grafik verschieben */
+(function chartDrag(){
+  const box = $('tChart'); let d = null;
+  const secAt = ev => { const svg = box.querySelector('svg'); if(!svg) return null; const r = svg.getBoundingClientRect(); if(!r.width) return null;
+    let sec = Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)) * T.total;
+    const snap = T.total * .015; for(const a of T.starts) if(Math.abs(a - sec) < snap){ sec = a; break; }   // an Abschnittsanfänge einrasten
+    return Math.min(sec, T.total - 1); };
+  const ghost = sec => { const svg = box.querySelector('svg'); if(!svg) return; let g = svg.querySelector('#ghost'), t = svg.querySelector('#ghostLab');
+    if(!g){ g = document.createElementNS('http://www.w3.org/2000/svg', 'line'); g.id = 'ghost'; g.setAttribute('y1', 0); g.setAttribute('y2', 174); g.setAttribute('class', 'ghost'); svg.appendChild(g);
+      t = document.createElementNS('http://www.w3.org/2000/svg', 'text'); t.id = 'ghostLab'; t.setAttribute('y', 26); t.setAttribute('class', 'ghostlab'); svg.appendChild(t); }
+    const x = sec / T.total * 1000; g.setAttribute('x1', x); g.setAttribute('x2', x);
+    t.setAttribute('x', Math.min(Math.max(x, 60), 940)); t.setAttribute('text-anchor', 'middle');
+    const st = T.steps[idxAt(sec)]; t.textContent = `${fmt(sec)} · ${st ? st.label : ''}`;
+    $('tMsg').textContent = `Loslassen, um bei ${fmt(sec)} („${st ? st.label : ''}“) weiterzumachen. Zum Abbrechen zurück auf den Cursor ziehen.`; };
+  const clear = () => { const svg = box.querySelector('svg'); if(svg){ ['#ghost', '#ghostLab'].forEach(q => { const x = svg.querySelector(q); if(x) x.remove(); }); } };
+  box.addEventListener('pointerdown', ev => { if(!T.total) return; const sec = secAt(ev); if(sec == null) return;
+    d = {x0:ev.clientX, t0:Date.now(), sec, on:false, id:ev.pointerId};
+    d.hold = setTimeout(() => { if(d){ d.on = true; ghost(d.sec); } }, 350); });
+  box.addEventListener('pointermove', ev => { if(!d || ev.pointerId !== d.id) return; const sec = secAt(ev); if(sec == null) return; d.sec = sec;
+    if(!d.on && Math.abs(ev.clientX - d.x0) > 10){ d.on = true; clearTimeout(d.hold); try{ box.setPointerCapture(ev.pointerId); }catch(e){} }
+    if(d.on){ ev.preventDefault(); ghost(sec); } });
+  const end = commit => ev => { if(!d) return; clearTimeout(d.hold); const x = d; d = null; clear();
+    if(!commit || !x.on){ if(x.on) $('tMsg').textContent = ''; return; }
+    if(Math.abs(x.sec - elapsed()) < 5){ $('tMsg').textContent = 'Position unverändert.'; return; }
+    jumpTo(x.sec, 'Verschoben'); };
+  box.addEventListener('pointerup', end(true));
+  box.addEventListener('pointercancel', end(false));
+})();
 /* ================= Vorzeitig beenden: Grund festhalten, damit Zuordnung und Auswertung stimmen ================= */
 const CUTOPT = [['zeit', 'Keine Zeit mehr', 'Gewertet wird nur bis hier. Der Plan wird nicht schwerer, aber auch nicht leichter.'],
   ['hart', 'Zu hart', 'Zählt als nicht geschafft: Diese Einheit wird nächstes Mal etwas leichter.'],

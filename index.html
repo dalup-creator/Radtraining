@@ -369,7 +369,11 @@ details summary{cursor:pointer}
 .t-mini small{display:block;color:var(--l2);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .t-mini b{font-family:var(--fontD);font-size:26px;font-weight:700;letter-spacing:-.02em}
 .t-next{background:var(--g1);border-radius:16px;padding:12px 16px;font-size:15px}
-.t-chart{background:var(--g1);border-radius:16px;padding:10px}
+.t-chart{background:var(--g1);border-radius:16px;padding:10px;touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:ew-resize}
+.chart .ghost{stroke:var(--accent);stroke-width:3;stroke-dasharray:6 4;vector-effect:non-scaling-stroke}
+.chart text.ghostlab{fill:var(--accent);font-weight:700;font-size:30px}
+.t-controls button.sure{background:var(--th);color:#1a1300}
+.t-chartcap{font-size:12px;color:var(--l3);text-align:center;margin-top:4px}
 .t-extra{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .t-extra button{height:46px;border-radius:12px;background:var(--g1);color:var(--accent);font-size:16px;font-weight:600}
 .t-msg{color:var(--accent);font-size:14px;min-height:1.2em;text-align:center}
@@ -537,6 +541,7 @@ details summary{cursor:pointer}
       </div>
       <div class="t-next" id="tNext"></div>
       <div class="t-chart chart" id="tChart"></div>
+      <div class="t-chartcap">Position verschieben: in der Grafik ziehen oder kurz halten</div>
     </div>
   </div>
   <div class="t-done" id="tDone"><div id="tDoneTxt"></div><button class="textbtn" id="tMark">Als erledigt markieren</button></div>
@@ -546,21 +551,21 @@ details summary{cursor:pointer}
     <button id="tAddInt">+1 Intervall</button>
   </div>
   <div class="t-controls">
-    <button id="tBack">Zurück</button>
+    <button id="tBack">‹ Zurück</button>
     <button class="play" id="tPlay">Start</button>
-    <button id="tFwd">Weiter</button>
+    <button id="tFwd">Überspringen ›</button>
   </div>
 </section>
 
 <div id="dlg" hidden></div>
 
-<script src="js/plan.js?v=1796320000"></script>
-<script src="js/views.js?v=1796320000"></script>
-<script src="js/ble.js?v=1796320000"></script>
-<script src="js/strava.js?v=1796320000"></script>
-<script src="js/ha.js?v=1796320000"></script>
-<script src="js/bilanz.js?v=1796320000"></script>
-<script src="js/ride.js?v=1796320000"></script>
-<script src="js/app.js?v=1796320000"></script>
+<script src="js/plan.js?v=1796500000"></script>
+<script src="js/views.js?v=1796500000"></script>
+<script src="js/ble.js?v=1796500000"></script>
+<script src="js/strava.js?v=1796500000"></script>
+<script src="js/ha.js?v=1796500000"></script>
+<script src="js/bilanz.js?v=1796500000"></script>
+<script src="js/ride.js?v=1796500000"></script>
+<script src="js/app.js?v=1796500000"></script>
 </body>
 </html>
