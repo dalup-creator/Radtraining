@@ -82,6 +82,23 @@ function openImport(){
 
 /* ================= Kopf, Sensoren, Navigation ================= */
 function currentSession(){ const l = sessions(state.week); return l.find(s => s.key === state.key) || l[0]; }
+/* Donnerstag weder erledigt noch bewusst ausgelassen? */
+function missedThu(w){ const s = sessions(w).find(x => x.key === 'do'); return !!s && !s.camp && !isDone(w, 'do') && !isSkipped(w, 'do') && !isDone(w, 'lang'); }
+/* Tageshinweis: nur auf der heutigen Woche im Training, richtet sich nach den Haken */
+function dayBanner(){
+  const now = new Date(), w = weekOfDate(now), dow = now.getDay();
+  if(state.tab !== 'training' || w !== state.week || w < 1 || w > WEEKS || w === 9 || sameDay(now, RACE)) return '';
+  if(w === 25) return dow === 5 ? 'Morgen ist Renntag. Heute frei.' : dow === 0 ? 'Das Rennen ist geschafft. Heute frei oder ganz locker ausrollen.' : '';
+  const lang = isDone(w, 'lang');
+  if(dow === 5 && missedThu(w)) return 'Donnerstag ausgefallen? Heute nachholen und die lange Ausfahrt auf Samstag oder Sonntag legen. Nach einem Infekt lieber auslassen.';
+  if(dow === 6){
+    if(!lang) return 'Die lange Ausfahrt ist noch offen: heute oder morgen. Bei Tennis heute passt morgen besser.';
+    return sessions(w).some(x => x.bonus) ? 'Heute Tennis, frei oder die freiwillige Bonus-Einheit, wenn die Beine frisch sind.' : 'Heute Tennis oder frei. Die lange Ausfahrt ist für diese Woche schon erledigt.';
+  }
+  if(dow === 0) return lang ? 'Die lange Ausfahrt ist für diese Woche schon erledigt. Heute frei.' : 'Heute die lange Ausfahrt, falls du sie Freitag oder Samstag nicht gefahren bist.';
+  if(dow === 1 || dow === 3){ const nx = sessions(w).find(x => x.key === (dow === 1 ? 'di' : 'do')); return nx ? `Heute ist Ruhetag. Morgen: ${nx.title}.` : ''; }
+  return '';
+}
 function goToday(){
   const now = new Date(), w = weekOfDate(now), dow = now.getDay();
   if(w < 1){ state.week = 1; state.key = 'di'; return; }
@@ -90,6 +107,7 @@ function goToday(){
   if(sameDay(now, RACE)){ state.key = 'rennen'; state.banner = 'Heute ist Renntag: Eschborn–Frankfurt. Ruhig anfangen, früh essen und trinken. Viel Erfolg!'; return; }
   if(w === 25 && dow === 5){ state.key = 'lang'; return; }
   const map = {2:'di', 4:'do', 5:'lang', 0:'lang'};
+  if(dow === 5 && missedThu(w)){ state.key = 'do'; return; }
   if(map[dow]){ state.key = map[dow]; return; }
   const next = {1:'di', 3:'do', 6:'lang'}[dow];
   state.key = next;
@@ -132,7 +150,7 @@ function renderHeader(){
   $('countdown').innerHTML = days > 0 ? `${days}<small>Tage</small>` : days === 0 ? 'Heute' : 'Vorbei';
   $('ftpIn').value = state.ftp;
   $('prevW').disabled = w <= 1; $('nextW').disabled = w >= WEEKS;
-  const b = $('banner'); b.hidden = !state.banner; b.textContent = state.banner;
+  const b = $('banner'); const bt = state.banner || dayBanner(); b.hidden = !bt; b.textContent = bt;
   const frac = Math.max(0, Math.min(1, (Date.now() - START.getTime()) / (RACE.getTime() - START.getTime())));
   const rd = $('road'), dn = $('roadDone'), rider = $('rider');
   if(rd && rider && rd.getTotalLength){ const L = rd.getTotalLength(), pt = rd.getPointAtLength(L * frac);
@@ -220,8 +238,8 @@ function lvlCard(s, w){
 function renderTraining(){
   const w = state.week, list = sessions(w), s = currentSession();
   state.key = s.key;
-  const dayShort = {di:'Di', do:'Do', lang:w === 25 ? 'Fr' : 'Fr/So', rennen:'Sa', extra:'Sa'};
-  const dayName = {di:'Dienstag', do:'Donnerstag', lang:w === 25 ? 'Freitag' : 'Freitag oder Sonntag', rennen:'Samstag', extra:'Samstag · freiwillig'};
+  const dayShort = {di:'Di', do:'Do', lang:w === 25 ? 'Fr' : 'Fr–So', rennen:'Sa', extra:'Sa'};
+  const dayName = {di:'Dienstag', do:'Donnerstag', lang:w === 25 ? 'Freitag' : 'Freitag, Samstag oder Sonntag', rennen:'Samstag', extra:'Samstag · freiwillig'};
   const chips = list.map(x => `<button class="chip${x.bonus ? ' opt' : ''}" data-key="${x.key}" aria-pressed="${x.key === s.key}">
       <small>${dayShort[x.key]} ${fmtD(sessDate(w, x.key))}${isDone(w, x.key) ? ' · ✓' : isSkipped(w, x.key) ? ' · ausgelassen' : ''}</small>${x.title.replace('Bonus · ', 'Bonus ')}</button>`).join('');
   const doneTxt = isDone(w, s.key) ? ` · <span class="done">${isStrava(w, s.key) ? '✓ in Strava' : '✓ erledigt'}</span>` : isSkipped(w, s.key) ? ' · <span style="color:var(--th)">bewusst ausgelassen</span>' : '';
@@ -279,7 +297,7 @@ function renderTraining(){
       <div><div class="ghead"><h3>Ablauf</h3><span class="muted num">${displayRows(s.steps).length} Abschnitte</span></div><div class="group">${rows}</div></div>
     </div>
   </div>
-  ${stravaCard(w, s)}${outdoor}${goalCard(s)}${lvlCard(s, w)}${longCard(s, w)}`;
+  ${weekLine(w)}${stravaCard(w, s)}${outdoor}${goalCard(s)}${lvlCard(s, w)}${longCard(s, w)}`;
   $('view').innerHTML = html; bindTraining();
 }
 function bindTraining(){
@@ -505,13 +523,40 @@ function liveStatus(st){
   if(p > hi + 3) return {cls:'high', txt:`${Math.round(p - hi)} W weniger`};
   return {cls:'ok', txt:'im Ziel'};
 }
+/* --- Widerstandshinweis fürs IC8: Kraft pro Kurbelumdrehung aus Ziel-Watt und Trittfrequenz --- */
+function cadOf(st, pv){
+  const n = /darin/.test(st.note || '') ? '' : st.note || '', m = n.match(/(\d+)\s*[–-]\s*(\d+)\s*U\/min/);
+  if(m) return (+m[1] + +m[2]) / 2;
+  const p = n.match(/(\d+)\+\s*U\/min/); if(p) return +p[1] + 5;
+  const q = n.match(/(\d+)\s*U\/min/); if(q) return +q[1];
+  // ohne Angabe (z. B. kurzer Wiegetritt im selben Block): Frequenz des Abschnitts davor übernehmen
+  return pv && pv.grp != null && pv.grp === st.grp ? cadOf(pv) : 90;
+}
+const midW = st => state.ftp * (st.lo + Math.min(st.hi, 1.9)) / 2;
+function resPct(a, b){ const r = (midW(b) / cadOf(b, a)) / (midW(a) / cadOf(a)); return Math.round((r - 1) * 20) * 5; }
+function resTxt(pct){ return Math.abs(pct) < 5 ? 'Widerstand gleich lassen' : `Widerstand ${pct > 0 ? '+' : '−'}${Math.abs(pct)} %`; }
+function resExample(pct){ if(Math.abs(pct) < 5) return ''; const to = Math.max(1, Math.min(100, Math.round(40 * (1 + pct / 100)))); return `z. B. Stufe 40 → ${to}, dann nach den Ist-Watt feinjustieren`; }
+function drawCue(st, pv, nx, remain){
+  $('tCueDo').innerHTML = `<small>So fahren</small>${esc(st.note || 'gleichmäßig')}`;
+  const r = $('tCueRes'); r.hidden = !!T.hrMode;   // nach Puls gibt es keine Ziel-Watt
+  if(!T.hrMode){
+    if(pv){ const pc = resPct(pv, st); r.innerHTML = `<small>IC8 · gegenüber vorher</small>${resTxt(pc)}<span class="sub">${resExample(pc) || `Ziel ${range(st)} W bei etwa ${Math.round(cadOf(st, pv))} U/min`}</span>`; }
+    else r.innerHTML = `<small>IC8</small>Widerstand für ${range(st)} W bei ${Math.round(cadOf(st, pv))} U/min`;
+  }
+  const soon = !!nx && remain <= 15 && st.d > 20, el = $('tNext'); el.classList.toggle('soon', soon);
+  if(!nx){ el.innerHTML = '<div class="nx-head">Als Nächstes</div><div class="nx-title"><b>Fertig</b></div>'; return; }
+  const ht = T.hrMode ? hrTarget(nx, 0) : null, pc = resPct(st, nx);
+  el.innerHTML = `<div class="nx-head">${soon ? `Gleich geht’s los – in ${fmt(Math.ceil(remain - 0.001))}` : 'Als Nächstes'}</div>
+    <div class="nx-title"><b>${nx.label}</b> · <span class="num">${fmtStep(nx.d)} · ${T.hrMode ? (ht ? `Puls ${ht[0]}–${ht[1]}` : 'nach Gefühl') : range(nx) + ' W'}</span></div>
+    ${nx.note ? `<div class="muted">${esc(nx.note)}</div>` : ''}${T.hrMode ? '' : `<div class="nx-res">${resTxt(pc)}${Math.abs(pc) >= 5 ? ` · ${Math.round(cadOf(nx, st))} U/min` : ''}</div>`}`;
+}
 function updateTimer(){
   const e = elapsed(), i = idxAt(e), st = T.steps[i]; if(!st) return;
   recordSample(e, i);
   const remain = T.starts[i] + st.d - e, z = stepZone(st);
   $('tLabel').textContent = st.label;
   $('tWatts').innerHTML = `${range(st)}<small>W</small>`;
-  $('tNote').textContent = `${z.name} · ${st.note}`;
+  $('tNote').textContent = z.name;
   $('tHero').style.setProperty('--zc', zc(z)); $('timer').style.setProperty('--zc', zc(z));
   if(T.hrMode){
     const hs = hrStatus(st, e - T.starts[i], T.steps[i - 1]), h = SENS.hr.status === 'on' ? LIVE.hr : null;
@@ -543,8 +588,7 @@ function updateTimer(){
   $('tStep').textContent = `${i + 1}/${T.steps.length}`;
   $('tElapsed').textContent = `${fmt(e)} / ${fmt(T.total)}`;
   const nx = T.steps[i + 1];
-  const nxT = nx && T.hrMode ? hrTarget(nx, 0) : null;
-  $('tNext').innerHTML = nx ? `<span class="muted">Danach</span> &nbsp;<b>${nx.label}</b> · <span class="num">${fmtStep(nx.d)} · ${T.hrMode ? (nxT ? `Puls ${nxT[0]}–${nxT[1]}` : 'nach Gefühl') : range(nx) + ' W'}</span>` : '<span class="muted">Danach</span> &nbsp;<b>Fertig</b>';
+  drawCue(st, T.steps[i - 1], nx, remain);
   updateFuel(e);
   const cur = $('cursor'); if(cur){ const x = e / T.total * 1000; cur.setAttribute('x1', x); cur.setAttribute('x2', x); }
   $('tPlay').textContent = T.running ? 'Pause' : (e > 0 && e < T.total ? 'Weiter' : 'Start');

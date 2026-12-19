@@ -275,10 +275,21 @@ function stravaCard(w, s){
   return `<div class="card"><div class="sv-head"><h3>Ist-Werte aus Strava</h3><a class="small" href="https://www.strava.com/activities/${encodeURIComponent(a.id)}" target="_blank" rel="noopener">${esc(a.name)} ›</a></div>
     <div class="kv num">${kv.join('')}</div>${ev}</div>`;
 }
+/* FTP-Vorschlag aus dem Puls: zweimal klar geschafft mit niedrigem Puls oder über dem Zielbereich */
+function hrFtpHint(){
+  const l = evDecisions().filter(x => HRFAM.has(x.ev.fam) && x.ev.ftp === state.ftp).slice(-3);
+  const good = l.filter(x => x.d.fit);
+  if(good.length < 2 || l.some(x => x.d.struggle || x.d.fatigue)) return null;
+  const last = good[good.length - 1];
+  if(ST.dismiss.includes('hr-' + last.id)) return null;
+  return {id:last.id, est:Math.round(state.ftp * 1.03 / 2) * 2, n:good.length};
+}
 function svHints(){
   const out = [];
   const h = SV.ftpHint;
   if(h) out.push({id:'ftp', txt:`Am ${fmtDL(actDate(h.a))} bist du ${h.how} gefahren. Das spricht für eine FTP von etwa <b>${h.est} W</b>.`, yes:`Auf ${h.est} W`, no:'Ignorieren'});
+  const hh = h ? null : hrFtpHint();
+  if(hh) out.push({id:'hrftp', txt:`In ${hh.n} der letzten Einheiten hast du alle Intervalle geschafft, mit niedrigerem Puls als sonst oder über dem Zielbereich. Vorschlag: FTP <b>${hh.est} W</b> (+3 %).`, yes:'Übernehmen', no:'Nein, passt'});
   const t = today(), cw = weekOfDate(t);
   if(SV.status === 'ready' && SV.lastRide && cw >= 1 && cw <= WEEKS && !isSoft(cw)){ const gap = Math.round((t - SV.lastRide) / DAY);
     if(gap >= 10) out.push({id:'soft', txt:`Seit ${gap} Tagen keine Radfahrt in Strava. Krank oder unterwegs gewesen? Dann diese Woche sanft einsteigen.`, yes:'Sanft einsteigen'}); }
@@ -299,6 +310,7 @@ function bindSv(){
   document.querySelectorAll('[data-hint]').forEach(b => b.onclick = () => {
     const [id, ans] = b.dataset.hint.split(':');
     if(id === 'ftp'){ const h = SV.ftpHint; SV.ftpHint = null; if(ans === 'yes') setFtp(h.est, `aus dem Training: ${h.how} am ${fmtD(actDate(h.a))}`); else { ST.dismiss.push(String(h.a.id)); persist(); render(); } }
+    if(id === 'hrftp'){ const hh = hrFtpHint(); if(hh){ if(ans === 'yes') setFtp(hh.est, 'aus der Auswertung: Intervalle geschafft, Puls niedriger'); else { ST.dismiss.push('hr-' + hh.id); persist(); render(); } } }
     if(id === 'soft'){ setFlag('soft', weekOfDate(today()), true); render(); }
   });
   document.querySelectorAll('[data-rpe]').forEach(b => b.onclick = () => { const id = `${state.week}-${state.key}`, v = +b.dataset.rpe; setFlag('rpe', id, flagVal('rpe', id) === v ? null : v); render(); });

@@ -44,12 +44,23 @@ function renderKraft(){
     : (typeof svTok === 'function' && svTok() ? '<p class="muted small" style="margin:0 0 12px">Noch keine Krafteinheit in Strava für diese Woche. Zeichnest du sie mit der Polar als Krafttraining auf, erscheint sie hier automatisch, sonst einfach die Übungen abhaken.</p>' : '');
   $('view').innerHTML = `${svK}<div class="kraft-head"><div><h2 class="h2">${k.title}</h2><div class="muted">${k.day} · ${info}${sets ? `<span class="exprog num">${nDone}/${k.ex.length} erledigt${nDone === k.ex.length ? ' ✓' : ''}</span>` : ''}</div></div>
     <div class="seg"><button data-k="A" aria-pressed="${state.kraft === 'A'}">A · Dienstag</button><button data-k="B" aria-pressed="${state.kraft === 'B'}">B · Donnerstag</button></div></div>
-    <p class="muted" style="margin:10px 0 16px">Ausrüstung: Widerstandsbänder, Yogamatte, Yogablock, optional Kurzhanteln (1, 1,5 und 2 kg). Steigern: erst mehr Wiederholungen, dann stärkeres Band oder langsameres Tempo. Die ersten zwei Wochen nur 2 Sätze. Beide Tage sind Ganzkörper, damit jede Muskelgruppe zweimal pro Woche drankommt. In der Rennsimulation (Woche 20, 21, 23) entfällt Kraft A.</p>
+    <p class="muted" style="margin:10px 0 16px">Ausrüstung: Widerstandsbänder, Yogamatte, Yogablock, optional Kurzhanteln (1, 1,5 und 2 kg). Steigern: erst mehr Wiederholungen, dann stärkeres Band oder langsameres Tempo. Kurzhanteln: Für Schultern, Rücken und Rumpf (Y-T-W, Dead Bug, Holzhacker) reichen 1–2 kg. Für die Beinübungen sind sie bei deinem Körpergewicht zu leicht, dort steigerst du über langsames Tempo und Pausen. Zu leicht ist ein Gewicht, wenn du nach dem Satz noch mehr als 5 Wiederholungen übrig hättest. Die ersten zwei Wochen nur 2 Sätze, damit der Muskelkater die Radeinheiten nicht stört. Beide Tage sind Ganzkörper (Beine, Zug und Druck, Rumpf), damit jede Muskelgruppe zweimal pro Woche drankommt. In der Rennsimulation (Woche 20, 21, 23) entfällt Kraft A.</p>
     ${mini}<div class="ex-grid">${cards}</div>`;
   document.querySelectorAll('.seg button').forEach(b => b.onclick = () => { state.kraft = b.dataset.k; render(); });
   document.querySelectorAll('[data-exdone]').forEach(b => b.onclick = () => { const id = exId(+b.dataset.exdone); setFlag('done', id, !flagVal('done', id)); render(); });
 }
 
+const fmtH = sec => { const m = Math.round(sec / 60); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')} h`; };
+function weekIst(w){
+  if(!SV.acts.length) return '–';
+  const wk = SV.week[w];
+  if(!wk) return weekStart(w) <= today() ? '0:00 h' : '';
+  return `${fmtH(wk.ride)}<div class="muted small">${wk.rides} Rad · ges. ${fmtH(wk.all)}</div>`;
+}
+function weekLine(w){
+  const wk = SV.week[w]; if(!SV.acts.length || weekStart(w) > today()) return '';
+  return `<p class="muted small num" style="margin:0">${wk ? `Woche laut Strava: ${fmtH(wk.ride)} Rad (${wk.rides} ${wk.rides === 1 ? 'Fahrt' : 'Fahrten'}) · alle Sportarten ${fmtH(wk.all)}` : 'Diese Woche laut Strava: noch keine Aktivität.'}</p>`;
+}
 function renderPlan(){
   const tl = Array.from({length:WEEKS}, (_, i) => { const w = i + 1, ph = phaseOf(w);
     return `<button data-w="${w}" class="${w === state.week ? 'cur' : ''} ${RECOVERY.has(w) ? 'rec' : ''} ${HOLIDAY[w] ? 'hol' : ''}" style="background:${ph.color}" aria-label="Woche ${w}">${w}</button>`; }).join('');
@@ -58,7 +69,7 @@ function renderPlan(){
     const cell = x => `${x.title}${isDone(w, x.key) ? ' <span class="tick">✓</span>' : isSkipped(w, x.key) ? ' <span class="muted small">ausgelassen</span>' : ''}<div class="muted small">${x.key === 'lang' ? (x.rest ? 'Ruhetag, Samstag Rennen' : x.outdoor) : x.summary}</div>`;
     const bd = (RECOVERY.has(w) ? '<span class="badge">Entlastung</span>' : '') + (TESTS.has(w) ? `<span class="badge">${testWaiver(w) ? 'Test entfällt' : 'Test'}</span>` : '') + (HOLIDAY[w] ? '<span class="badge">Ferien</span>' : '') + (isSoft(w) ? '<span class="badge">sanft</span>' : '');
     return `<tr data-w="${w}" class="${w === state.week ? 'cur' : ''}"><td><span class="wk num">${w}</span>${bd}<div class="muted small num">${fmtD(weekStart(w))}</div></td>
-      <td><span class="pill"><i style="background:${ph.color}"></i>${ph.name}</span></td><td>${cell(a)}</td><td>${cell(b)}</td><td>${cell(c)}</td><td>${bx ? `${bx.title.replace('Bonus · ', '')}${isDone(w, 'extra') ? ' <span class="tick">✓</span>' : ''}<div class="muted small">${bx.summary.replace('Optional: ', '').replace('. Nur wenn du dich frisch fühlst.', '')}</div>` : `<span class="muted">– ${bonusSkip(w)}</span>`}</td></tr>`; }).join('');
+      <td><span class="pill"><i style="background:${ph.color}"></i>${ph.name}</span></td><td>${cell(a)}</td><td>${cell(b)}</td><td>${cell(c)}</td><td>${bx ? `${bx.title.replace('Bonus · ', '')}${isDone(w, 'extra') ? ' <span class="tick">✓</span>' : ''}<div class="muted small">${bx.summary.replace('Optional: ', '').replace('. Nur wenn du dich frisch fühlst.', '')}</div>` : `<span class="muted">– ${bonusSkip(w)}</span>`}</td><td class="num">${weekIst(w)}</td></tr>`; }).join('');
   $('view').innerHTML = `
     <div class="card"><h3>Was deine Strava-Daten für den Plan bedeuten</h3>
       <ol class="find">
@@ -72,7 +83,7 @@ function renderPlan(){
     </div>
     <div class="card"><h3>Saison auf einen Blick</h3><div class="timeline">${tl}</div><div class="phases">${legend}</div>
     <p class="muted small" style="margin:10px 0 0">Schraffiert = Entlastungswoche. Strich darunter = Schulferien. FTP-Tests in Woche 1, 10 und 17. Tippe auf eine Woche, um sie zu öffnen.</p></div>
-    <div class="card scroll"><table class="weeks"><thead><tr><th>Woche</th><th>Phase</th><th>Di · Intervalle</th><th>Do · Sweet Spot/Schwelle</th><th>Fr/So · Lang</th><th>Sa · Bonus</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    <div class="card scroll"><table class="weeks"><thead><tr><th>Woche</th><th>Phase</th><th>Di · Intervalle</th><th>Do · Sweet Spot/Schwelle</th><th>Fr–So · Lang</th><th>Sa · Bonus</th><th>Ist (Strava)</th></tr></thead><tbody>${rows}</tbody></table></div>`;
   document.querySelectorAll('[data-w]').forEach(el => el.onclick = () => { state.week = +el.dataset.w; state.tab = 'training'; state.banner = ''; render(); window.scrollTo(0, 0); });
 }
 
@@ -98,7 +109,8 @@ function renderZonen(){
       <div class="card"><h3>Grundregeln</h3><ol class="rules">
         <li>Entlastungswochen (4, 8, 12, 16, 19, 22): gleiche Einheiten, kürzer und leichter.</li>
         <li>Krank, vor allem bei Fieber oder Nebenhöhlen: nicht trainieren und nichts nachholen. Danach „Woche sanft fahren“ einschalten.</li>
-        <li>Dienstag oder Donnerstag verpasst? Am Freitag nachholen und die lange Ausfahrt auf Sonntag legen. Nie zwei harte Tage direkt hintereinander.</li>
+        <li>Dienstag oder Donnerstag verpasst? Am Freitag nachholen und die lange Ausfahrt auf Samstag oder Sonntag legen. Nie zwei harte Tage direkt hintereinander.</li>
+        <li>FTP ohne Test: Fährst du 20 Min. über 105 % deiner FTP oder eine Stunde über deiner FTP, schlägt die App eine höhere FTP vor. Sie ändert sie nie von selbst. Einen Rückgang erkennt nur ein Test.</li>
         <li>In den Ferien darf eine zusätzliche lockere Ausfahrt dazu. Die harten Einheiten bleiben gleich.</li>
         <li>Die Live-Watt kommen direkt von den Assioma, der Puls vom Gurt oder der Polar. Aufgezeichnet wird weiter auf der Polar-Uhr, Strava bekommt die Fahrt wie gewohnt.</li>
       </ol></div>
@@ -116,22 +128,49 @@ const CAMP_START = new Date(2027, 0, 3);
 function campDays(){
   const z2 = `${W(.56)}–${W(.75)} W`, z1 = `${W(.45)}–${W(.55)} W`, hrE = hrZones()[1].max, hrT = hrZones()[2].max;
   return [
-    {t:'Einrollen', min:60, d:'ca. 25–30 km flach', rows:[['Watt', `${W(.45)}–${W(.65)} W`], ['Puls', `unter ${hrE}`], ['Gefühl', 'Unterhalten ist locker möglich (2–3 von 10)']],
-      steps:['Rad am Vormittag im Cycle Centre abholen (8–12 Uhr). Sitzhöhe und Vorbaulänge wie auf dem IC8 einstellen, Bremsen und Schaltung testen.', 'Etwa 45–60 Min. ruhig an der Küste rollen, z. B. auf dem Radweg Richtung Gran Tarajal.', 'Wind einschätzen: erst gegen den Wind hinaus, mit Rückenwind zurück.', 'Zum Schluss 3 × 20 s schnell kurbeln (100+ U/min).'],
+    {t:'Einrollen', min:60, d:'ca. 25–30 km flach', key:false, rows:[
+      ['Watt', `${W(.45)}–${W(.65)} W`], ['Puls', `unter ${hrE}`], ['Gefühl', 'Unterhalten ist locker möglich (2–3 von 10)']],
+      steps:['Rad am Vormittag im Cycle Centre abholen (8–12 Uhr). Sitzhöhe und Vorbaulänge wie auf dem IC8 einstellen, Bremsen und Schaltung testen.',
+        'Etwa 45–60 Min. ruhig an der Küste rollen, z. B. auf dem Radweg Richtung Gran Tarajal.',
+        'Wind einschätzen: erst gegen den Wind hinaus, mit Rückenwind zurück.',
+        'Zum Schluss 3 × 20 s schnell kurbeln (100+ U/min).'],
       cut:'Keine Kürzung nötig. Das ist ohnehin der leichte Tag.'},
-    {t:'Grundlage mit Wellen', min:120, d:'ca. 45–50 km, leicht wellig', rows:[['Watt', `${z2}, an Anstiegen bis ${W(.80)} W`], ['Puls', `${hrTxt(1)}, an Anstiegen bis ${hrT}`], ['Gefühl', 'Gleichmäßig, du kannst in ganzen Sätzen sprechen (3–4 von 10)']],
-      steps:['Richtung Pozo Negro oder eine andere wellige Runde, die das Cycle Centre empfiehlt.', 'Umkehrpunkt nach 1:00 h, egal wo du bist.', 'Anstiege im Sitzen und mit 80–90 U/min, nicht aus dem Sattel antreten.', 'Ab Minute 30 alle 20–30 Min. essen und trinken.'],
+    {t:'Grundlage mit Wellen', min:120, d:'ca. 45–50 km, leicht wellig', key:false, rows:[
+      ['Watt', `${z2}, an Anstiegen bis ${W(.80)} W`], ['Puls', `${hrTxt(1)}, an Anstiegen bis ${hrT}`], ['Gefühl', 'Gleichmäßig, du kannst in ganzen Sätzen sprechen (3–4 von 10)']],
+      steps:['Richtung Pozo Negro oder eine andere wellige Runde, die das Cycle Centre empfiehlt.',
+        'Umkehrpunkt nach 1:00 h, egal wo du bist.',
+        'Anstiege im Sitzen und mit 80–90 U/min, nicht aus dem Sattel antreten.',
+        'Ab Minute 30 alle 20–30 Min. essen und trinken.'],
       cut:'Müde Beine: Nach 45 Min. umkehren, insgesamt 1:30 h.'},
-    {t:'Sweet Spot 2 × 15 Min.', min:105, d:'ca. 40 km', key:true, rows:[['Einfahren', `30 Min. ${z2}, davon 3 × 20 s schnell kurbeln`], ['2 × 15 Min. Sweet Spot', `${W(.88)}–${W(.94)} W · Puls ${hrTxt(2)} · kontrolliert hart (6–7 von 10)`], ['Pause dazwischen', `8 Min. locker, ${z1}`], ['Ausfahren', `ca. 35 Min. ${z2}`]],
-      steps:['Ersetzt den FTP-Test und die Sweet-Spot-Einheit aus Woche 9.', 'Ein gleichmäßiges Stück ohne Kreuzungen suchen, z. B. die Küstenstraße Richtung Gran Tarajal.', 'Bei starkem Wind zählt das Gefühl mehr als die Watt. Fahr beide Blöcke möglichst in dieselbe Richtung.', 'Der Puls steigt in der Wärme von selbst. Wenn er über ' + hrT + ' klettert, nimm ein paar Watt heraus.'],
+    {t:'Sweet Spot 2 × 15 Min.', min:105, d:'ca. 40 km', key:true, rows:[
+      ['Einfahren', `30 Min. ${z2}, davon 3 × 20 s schnell kurbeln`],
+      ['2 × 15 Min. Sweet Spot', `${W(.88)}–${W(.94)} W`, `Puls ${hrTxt(2)}`, 'Kontrolliert hart (6–7 von 10), nur kurze Sätze möglich'],
+      ['Pause dazwischen', `8 Min. locker, ${z1}`],
+      ['Ausfahren', `ca. 35 Min. ${z2}`]],
+      steps:['Ersetzt den FTP-Test und die Sweet-Spot-Einheit aus Woche 9.',
+        'Ein gleichmäßiges Stück ohne Kreuzungen suchen, z. B. die Küstenstraße Richtung Gran Tarajal. Das Cycle Centre kennt geeignete Abschnitte.',
+        'Bei starkem Wind zählt das Gefühl mehr als die Watt: Bei Gegenwind sind die Watt-Werte schwer zu halten, bei Rückenwind zu leicht. Fahr beide Blöcke möglichst in dieselbe Richtung.',
+        'Der Puls steigt in der Wärme von selbst. Wenn er über ' + hrT + ' klettert, nimm ein paar Watt heraus.'],
       cut:'Nur ein Block (1 × 15 Min.) und Ausfahren verkürzen, ca. 1:15 h.'},
-    {t:'Frei', min:0, d:'', rows:[['Optional', `45 Min. ganz locker, ${z1}, Puls unter ${hrZones()[0].max}`]],
-      steps:['Pool, Spaziergang, Dehnen oder 10 Min. Mobilisation. Kein Kraftprogramm in dieser Woche.', 'Wenn du fahren willst: Kaffeerunde ohne Anstiege und ohne Ehrgeiz.'], cut:''},
-    {t:'Berglange Runde', min:180, d:'ca. 55–70 km, ca. 700–1.000 Hm (Schätzung)', key:true, rows:[['Watt', `${z2}, an Anstiegen höchstens ${W(.80)} W`], ['Puls', `${hrTxt(1)}, an Anstiegen höchstens ${hrT}`], ['Gefühl', 'Ruhig und gleichmäßig (3–5 von 10)'], ['Verpflegung', '60–90 g Kohlenhydrate pro Stunde, 2 Flaschen']],
-      steps:['Früh starten (8–9 Uhr), damit du bei Tageslicht und vor 18 Uhr zurück bist.', 'Runde im Cycle Centre erfragen: Richtung Betancuria oder Pájara gibt dir die langen Anstiege.', 'Umkehrpunkt nach 1:30 h, egal wo du bist.', 'Optional, nur bei guten Beinen: ein Anstieg von 10–15 Min. im Feldberg-Tempo (' + W(.85) + '–' + W(.90) + ' W).'],
+    {t:'Frei', min:0, d:'', key:false, free:true, rows:[
+      ['Optional', `45 Min. ganz locker, ${z1}, Puls unter ${hrZones()[0].max}`]],
+      steps:['Pool, Spaziergang, Dehnen oder 10 Min. Mobilisation. Kein Kraftprogramm in dieser Woche.',
+        'Wenn du fahren willst: Kaffeerunde ohne Anstiege und ohne Ehrgeiz.',
+        'Rad über Nacht abschließen.'],
+      cut:''},
+    {t:'Berglange Runde', min:180, d:'ca. 55–70 km, ca. 700–1.000 Hm (Schätzung)', key:true, rows:[
+      ['Watt', `${z2}, an Anstiegen höchstens ${W(.80)} W`], ['Puls', `${hrTxt(1)}, an Anstiegen höchstens ${hrT}`], ['Gefühl', 'Ruhig und gleichmäßig (3–5 von 10)'], ['Verpflegung', '60–90 g Kohlenhydrate pro Stunde, 2 Flaschen']],
+      steps:['Früh starten (8–9 Uhr), damit du bei Tageslicht und vor 18 Uhr zurück bist.',
+        'Runde im Cycle Centre erfragen: Richtung Betancuria oder Pájara im Landesinneren gibt dir die langen Anstiege. Die genauen Zahlen hängen von der Runde ab.',
+        'Umkehrpunkt nach 1:30 h, egal wo du bist.',
+        'Optional, nur bei guten Beinen: ein Anstieg von 10–15 Min. im Feldberg-Tempo (' + W(.85) + '–' + W(.90) + ' W). Sonst alles locker.',
+        'Das ist die längste Fahrt seit Wochen. Lieber zu locker als zu hart.'],
       cut:'Müde Beine: flache Runde, 2:00 h, ohne lange Anstiege.'},
-    {t:'Ausrollen und Rückgabe', min:60, d:'ca. 25 km', rows:[['Watt', `${W(.45)}–${W(.65)} W`], ['Puls', `unter ${hrE}`], ['Gefühl', 'Beine lockern (2–3 von 10)']],
-      steps:['1 h ganz locker, zum Schluss 3 × 20 s schnell kurbeln.', 'Rad vor Schließung des Cycle Centres zurückgeben (15–18 Uhr). Eigene Pedale und Schuhe vorher abbauen.'],
+    {t:'Ausrollen und Rückgabe', min:60, d:'ca. 25 km', key:false, rows:[
+      ['Watt', `${W(.45)}–${W(.65)} W`], ['Puls', `unter ${hrE}`], ['Gefühl', 'Beine lockern (2–3 von 10)']],
+      steps:['1 h ganz locker, zum Schluss 3 × 20 s schnell kurbeln.',
+        'Rad vor Schließung des Cycle Centres zurückgeben (15–18 Uhr). Eigene Pedale und Schuhe vorher abbauen.',
+        'Kleidung und Koffer für morgen packen.'],
       cut:'Wenn du schlapp bist: 30 Min. reichen.'}
   ];
 }
@@ -140,7 +179,7 @@ function renderCamp(){
   const fm = m => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')} h`;
   const list = days.map((x, i) => {
     const dt = addDays(CAMP_START, i), done = !!flagVal('done', 'camp-' + i);
-    const rows = x.rows.map(r => `<tr><td class="muted">${r[0]}</td><td>${r[1]}</td></tr>`).join('');
+    const rows = x.rows.map(r => `<tr><td class="muted">${r[0]}</td><td>${r.slice(1).join(' · ')}</td></tr>`).join('');
     return `<div class="card"><div class="sv-head"><h3>${dt.toLocaleDateString('de-DE', {weekday:'long', day:'numeric', month:'numeric'})} · ${x.t}${x.key ? ' <span class="badge">Hauptprogramm</span>' : ''}</h3>
       <span class="muted num">${x.min ? fm(x.min) : 'frei'}${x.d ? ' · ' + x.d : ''}</span></div>
       <div class="scroll"><table><tbody>${rows}</tbody></table></div>
@@ -162,10 +201,10 @@ function renderCamp(){
       <div class="card"><h3>Rad und Ausrüstung</h3><ol class="check">
         <li>Leihrad nur für Hotelgäste. Vorab buchen per E-Mail oder Vorbuchungsformular 2027.</li>
         <li>Öffnungszeiten laut Cycle Centre: täglich 8–12 und 15–18 Uhr.</li>
-        <li>Eigene Schuhe und Pedale mitbringen.</li>
-        <li>Helm, Licht, Windjacke, Sonnencreme, 2 Flaschen, Riegel, Ladekabel.</li>
-        <li>Im Januar tagsüber etwa 21 °C, nachts etwa 15 °C. Der Passatwind ist oft stark.</li>
-        <li>Die Zeit auf der Insel ist 1 h hinter Deutschland, Sonnenuntergang gegen 18:15 Uhr.</li></ol></div>
+        <li>Eigene Schuhe und Pedale mitbringen, die Kompatibilität mit den Leihrädern ist nicht garantiert.</li>
+        <li>Helm (außerhalb von Ortschaften Pflicht), Licht, Windjacke, Sonnencreme, 2 Flaschen, Riegel, Ladekabel.</li>
+        <li>Im Januar tagsüber etwa 21 °C, nachts etwa 15 °C. Der Passatwind ist oft stark: erst gegen den Wind hinaus, zurück mit Rückenwind.</li>
+        <li>Die Zeit auf der Insel ist 1 h hinter Deutschland, Sonnenuntergang gegen 18:15 Uhr. Bei Anbruch der Dunkelheit zurück sein.</li></ol></div>
       <div class="card"><h3>Zurück im Plan</h3><ol class="check">
         <li>Samstag 9.1. Heimreise, Sonntag 10.1. und Montag 11.1. frei.</li>
         <li>Dienstag 12.1.: FTP-Test (aus Woche 9 verschoben). Bist du noch müde, auf Donnerstag schieben.</li>

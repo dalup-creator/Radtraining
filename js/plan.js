@@ -368,7 +368,8 @@ function decide(ev, rpe, priorEf){
   else if(cutWhy === 'krank'){ delta = 0; verdict = 'Gewertet bis zum Abbruch'; cls = 'mid'; why.unshift('Vorzeitig beendet, weil du dich nicht gut gefühlt hast. Gewertet sind nur die Abschnitte bis zum Abbruch, der Plan bleibt gleich. Wenn du krank wirst: Woche sanft fahren.'); }
   else if(cutWhy === 'zeit'){ why.unshift('Vorzeitig beendet aus Zeitgründen. Gewertet sind nur die Abschnitte bis zum Abbruch.');
     if(delta > 0){ delta = 0; verdict = 'Halten'; cls = 'mid'; why.push('Gesteigert wird erst nach einer vollständigen Einheit.'); } }
-  return {delta, verdict, cls, why, ef, hrDiff, efBase, drift, hits, planned, fatigue, struggle, over};
+  const fit = !cutWhy && !fatigue && !struggle && (hrLow || over) && !(rpe >= 8);
+  return {delta, verdict, cls, why, ef, hrDiff, efBase, drift, hits, planned, fit, fatigue, struggle, over};
 }
 
 /* ================= Ziel und Wirkung je Einheit ================= */
