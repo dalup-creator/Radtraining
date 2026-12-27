@@ -56,3 +56,19 @@ function openHaSetup(){
     render();
   };
 }
+
+/* ================= Windmaschine =================
+   Schaltet den Stecker über denselben Webhook um. Die Antwort ist für die App nicht lesbar (no-cors),
+   deshalb wird umgeschaltet statt an/aus gesendet und kein Zustand behauptet. */
+async function fanToggle(){
+  if(!haUrl()){ openHaSetup(); return; }
+  const b = $('tFan'), t = $('tFanTxt');
+  b.disabled = true; t.textContent = 'Schalte …';
+  let ok = true;
+  const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 8000);
+  try{ await fetch(haUrl(), {method:'POST', mode:'no-cors', signal:ctl.signal, body:new URLSearchParams({fan:'toggle'})}); }catch(e){ ok = false; }
+  clearTimeout(to);
+  t.textContent = ok ? 'Gesendet' : 'Nicht erreicht';
+  setTimeout(() => { b.disabled = false; t.textContent = 'Windmaschine'; }, 2000);
+}
+$('tFan').onclick = fanToggle;
