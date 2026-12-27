@@ -60,11 +60,12 @@ function openHaSetup(){
 /* ================= Windmaschine =================
    Schaltet den Stecker über denselben Webhook um. Die Antwort ist für die App nicht lesbar (no-cors),
    deshalb wird umgeschaltet statt an/aus gesendet und kein Zustand behauptet. */
+let fanUsed = false;
 async function fanToggle(){
   if(!haUrl()){ openHaSetup(); return; }
   const b = $('tFan'), t = $('tFanTxt');
   b.disabled = true; t.textContent = 'Schalte …';
-  let ok = true;
+  let ok = true; fanUsed = true;
   const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 8000);
   try{ await fetch(haUrl(), {method:'POST', mode:'no-cors', signal:ctl.signal, body:new URLSearchParams({fan:'toggle'})}); }catch(e){ ok = false; }
   clearTimeout(to);
@@ -72,3 +73,10 @@ async function fanToggle(){
   setTimeout(() => { b.disabled = false; t.textContent = 'Windmaschine'; }, 2000);
 }
 $('tFan').onclick = fanToggle;
+/* Beim Beenden des Trainings ausdrücklich „aus“ (nie umschalten) */
+async function fanOff(){
+  if(!haUrl()) return;
+  fanUsed = false;
+  try{ await fetch(haUrl(), {method:'POST', mode:'no-cors', keepalive:true, body:new URLSearchParams({fan:'off'})}); }
+  catch(e){ showToast('Windmaschine nicht erreicht. Bitte von Hand ausschalten.'); }
+}

@@ -949,6 +949,7 @@ const cutTxt = c => `${(CUTOPT.find(x => x[0] === c.why) || [, 'Abgebrochen'])[1
 function closeTimer(force){
   if(force !== true && elapsed() > 60 && !T.done){ if(T.running){ T.acc += Date.now() - T.t0; T.running = false; updateTimer(); } openCut(T.sess.w, T.sess.key, elapsed(), true); return; }
   $('tClose').dataset.sure = ''; $('tClose').textContent = 'Beenden';
+  if(elapsed() > 0 || T.done || fanUsed) fanOff();
   rideFlush(); clearInterval(T.iv); T.running = false; $('timer').classList.remove('open'); document.body.style.overflow = ''; render();
 }
 $('tClose').onclick = () => closeTimer();
